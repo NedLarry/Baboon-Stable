@@ -87,7 +87,7 @@ namespace StrategicBaboon.Extensions
 
         private string GetValidationErrors(ValidationException ex)
         {
-            return string.Join(",", ex.Errors.SelectMany(e => e.ErrorMessage));
+            return string.Join("; ", ex.Errors.Select(e => e.ErrorMessage));
         }
     }
 }

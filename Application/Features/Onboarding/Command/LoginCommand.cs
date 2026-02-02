@@ -40,7 +40,7 @@ namespace Application.Features.Onboarding.Command
 
                 if(!await _authManager.UserEmailConfirmed())
                 {
-                    return (BaseResponse<LoginResponseDto>)await _authManager.SendEmailVerificationOtp();
+                    return await _authManager.SendEmailVerificationOtp();
                 }
 
                 var response = await _authManager.CreateLoginToken();

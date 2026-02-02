@@ -1,4 +1,5 @@
 ﻿using Domain.Dtos;
+using Domain.Persistence;
 using Domain.Persistence.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
@@ -16,11 +17,14 @@ namespace Application.Auth
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly IConfiguration _configuration;
         private ApplicationUser _user;
+        private readonly ApplicationDbContext _context;
 
-        public AuthenticationManager(UserManager<ApplicationUser> userManager, IConfiguration configuration)
+        public AuthenticationManager(UserManager<ApplicationUser> userManager, IConfiguration configuration,
+             ApplicationDbContext context)
         {
             _userManager = userManager;
             _configuration = configuration;
+            _context = context;
         }
 
         public async Task<bool> ValidateUser(string email, string password)
@@ -35,11 +39,20 @@ namespace Application.Auth
             return _user.EmailConfirmed;
         }
 
-        public async Task<object> SendEmailVerificationOtp()
+        public async Task<BaseResponse<LoginResponseDto>> SendEmailVerificationOtp()
         {
             var token = await _userManager.GenerateEmailConfirmationTokenAsync(_user);
-            return token;
+            var emailVerificationToken = new EmailVerification 
+            {
+                Email = _user.Email,
+                Token = token,
+                CreatedAt = DateTime.UtcNow
+            };
 
+            await _context.EmailVerifications.AddAsync(emailVerificationToken);
+             await _context.SaveChangesAsync();
+
+            return new BaseResponse<LoginResponseDto> { success = true, message = "email verification sent; Verify your email then you can login. "};
             //TODO: Integrate email service to send the token to user's email
         }
 
@@ -104,7 +117,7 @@ namespace Application.Auth
             }
 
             return user;
-        }
+        }  
 
         private SigningCredentials GetSigningCredentials()
         {
@@ -117,7 +130,10 @@ namespace Application.Auth
         {
             var claims = new List<Claim>
             {
-                new Claim(ClaimTypes.Name, _user.UserName)
+                new Claim(ClaimTypes.Name, $"{_user.FirstName} {_user.LastName}"), 
+                new Claim(ClaimTypes.Email, _user.Email), 
+                new Claim(ClaimTypes.NameIdentifier, _user.Id)
+
             };
             return claims;
         }
@@ -126,7 +142,9 @@ namespace Application.Auth
         {
             var claims = new List<Claim>
             {
-                new Claim(ClaimTypes.Name, _user.UserName)
+                new Claim(ClaimTypes.Name, $"{_user.FirstName} {_user.LastName}"),
+                new Claim(ClaimTypes.Email, _user.Email),
+                new Claim(ClaimTypes.NameIdentifier, _user.Id)
             };
             return claims;
         }

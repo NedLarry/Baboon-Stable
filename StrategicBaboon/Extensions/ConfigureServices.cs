@@ -58,13 +58,14 @@ namespace StrategicBaboon.Extensions
         {
             services.AddSwaggerGen(c =>
             {
-                c.SwaggerDoc("v1", new OpenApiInfo { Title = "V1", Description = "Basic Monkey V1", Version = "v1" });
-                c.AddSecurityDefinition("ApiKey", new OpenApiSecurityScheme
+                c.SwaggerDoc("v1", new OpenApiInfo { Title = "V1", Description = "strategic baboon V1", Version = "v1" });
+                c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
                 {
                     Description = "Token must appear in header",
                     Type = SecuritySchemeType.ApiKey,
                     Name = "Authorization",
-                    In = ParameterLocation.Header
+                    In = ParameterLocation.Header,
+                    Scheme = "Bearer"
                 });
                 c.AddSecurityRequirement(new OpenApiSecurityRequirement
                 {

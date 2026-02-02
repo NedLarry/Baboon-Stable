@@ -1,5 +1,6 @@
 ﻿using Application.Features.Onboarding.Command;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
@@ -33,8 +34,9 @@ namespace StrategicBaboon.Controllers
         }
 
 
-        [HttpPost("refresh-token")]
-        public async Task<IActionResult> RefreshToken(LoginCommand request)
+        [HttpPost("refresh-token")] 
+        [Authorize]
+        public async Task<IActionResult> RefreshToken(RefreshTokenCommand  request)
         {
             var response = await _mediatr.Send(request);
 

@@ -25,7 +25,6 @@ namespace Application.Common.Validators
                 .EmailAddress().WithMessage("Invalid email format");
 
             RuleFor(x => x.Password)
-                .Length(8).WithMessage("Password must be at least 8 characters long")
                 .NotEmpty().WithMessage("Password is required");
 
             RuleFor(x => x.BVN)

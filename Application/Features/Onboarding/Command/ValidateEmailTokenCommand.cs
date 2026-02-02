@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Identity;
 using Serilog;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Net.Http.Headers;
 using System.Text;
@@ -16,21 +17,20 @@ namespace Application.Features.Onboarding.Command
 {
     public class ValidateEmailTokenCommand : IRequest<BaseResponse>
     {
-        public string EmailToken { get; set; }
+        [EmailAddress]
+        public string EmailAddress { get; set; } 
+        public string EmailToken { get; set; } 
     }
 
     public class ValidaEmailTokenCommandHandler : IRequestHandler<ValidateEmailTokenCommand, BaseResponse>
     {
         private readonly UserManager<ApplicationUser> _userManager;
-        private readonly IUserContext _userContext;
         private readonly IEmailVerificationRepository _emailVerificationRepository;
 
         public ValidaEmailTokenCommandHandler(UserManager<ApplicationUser> userManager,
-            IUserContext userContext,
             IEmailVerificationRepository emailVerificationRepository)
         {
             _userManager = userManager;
-            _userContext = userContext;
             _emailVerificationRepository = emailVerificationRepository;
         }
 
@@ -38,13 +38,11 @@ namespace Application.Features.Onboarding.Command
         {
             try
             {
-                string userEmail = _userContext.Email;
-
-                var validatingUser = await _userManager.FindByEmailAsync(userEmail);
+                var validatingUser = await _userManager.FindByEmailAsync(request.EmailAddress);
 
                 if (validatingUser == null)
                 {
-                    Log.Error("User email to validate does not exit with email: {@email}", _userContext.Email);
+                    Log.Error("User email to validate does not exit with email: {@email}", request.EmailAddress);
 
                     return new BaseResponse
                     {
@@ -54,11 +52,11 @@ namespace Application.Features.Onboarding.Command
                 }
 
                 //TODO: call emailRepository to retrieve the saved token
-                var emailVerification = await _emailVerificationRepository.GetSingleAsync(c => c.Email.Equals(userEmail));
+                var emailVerification = await _emailVerificationRepository.GetSingleAsync(c => c.Email.Equals(validatingUser.Email));
 
                 if (emailVerification is null)
                 {
-                    Log.Information("Email verification does not exist for user with email: {@email}", userEmail);
+                    Log.Information("Email verification does not exist for user with email: {@email}", request.EmailAddress);
                     return new BaseResponse
                     {
                         success = false,

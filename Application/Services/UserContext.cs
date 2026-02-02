@@ -14,7 +14,7 @@ namespace Application.Services
     {
         private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public string UserId => _httpContextAccessor.HttpContext?.User?.FindFirst("http://schemas.microsoft.com/identity/claims/objectidentifier").Value;
+        public string UserId => _httpContextAccessor.HttpContext?.User?.FindFirst("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier").Value;
 
         public string Email
         {
