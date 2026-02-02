@@ -1,0 +1,6 @@
+@StrategicBaboon_HostAddress = http://localhost:5277
+
+GET {{StrategicBaboon_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
