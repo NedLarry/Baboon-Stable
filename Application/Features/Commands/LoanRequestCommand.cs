@@ -1,5 +1,6 @@
 ﻿using Application.Services.interfaces;
 using Domain.Dtos;
+using Domain.Enums;
 using Domain.Persistence.Entities;
 using Domain.Repositories.interfaces;
 using MediatR;
@@ -28,15 +29,17 @@ namespace Application.Features.Commands
             _userContext = userContext;
         }
 
-        public async Task<BaseResponse> Handle(LoanRequestCommand request, CancellationToken cancellationToken)
+        public async Task<BaseResponse> Handle(LoanRequestCommand request,  CancellationToken cancellationToken)
         {
             try
             {
                 var loanRequest = new LoanRequest
-                {
+                { 
                     Amount = request.Amount,
                     DurationInMonths = request.DurationInMonths,
-                    InitiatedBy = _userContext.Email
+                    Status = LoanApprovalStatus.Initiated,
+                    InitiatedBy = _userContext.Email,
+                    CreatedAt = DateTime.UtcNow 
                 };
 
                 await _unitOfWork.LoanRequestRepository.InsertAsync(loanRequest);

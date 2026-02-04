@@ -41,7 +41,6 @@ namespace Application.Features.Onboarding.Command
                     LastName = request.LastName,
                     BVN = request.BVN,
                     NIN = request.NIN
-
                 };
 
                 var result = await _userManager.CreateAsync(user, request.Password);

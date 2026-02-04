@@ -11,5 +11,11 @@ namespace Domain.Repositories.interfaces
         Task<bool> CommitAsync();
 
         ILoanRequestRepository LoanRequestRepository { get; }
+
+        IEmailVerificationRepository EmailVerificationRepository { get; }
+
+        IWalletRepository WalletRepository { get; }
+
+        IWalletTransactionRepository WalletTransactionRepository { get; }
     }
 }
