@@ -42,7 +42,7 @@ namespace Application.Auth
         public async Task<BaseResponse<LoginResponseDto>> SendEmailVerificationOtp()
         {
             var token = await _userManager.GenerateEmailConfirmationTokenAsync(_user);
-            var emailVerificationToken = new EmailVerification 
+            var emailVerificationToken = new Domain.Persistence.Entities.EmailVerification
             {
                 Email = _user.Email,
                 Token = token,
@@ -70,7 +70,7 @@ namespace Application.Auth
 
             return new LoginResponseDto { Token = token, RefreshToken = refreshToken };
         }
-
+         
         public async Task<LoginResponseDto> CreateLoginToken()
         {
             var signingCredentials = GetSigningCredentials();

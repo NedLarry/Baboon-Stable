@@ -25,7 +25,7 @@ namespace StrategicBaboon.Controllers
 
             return response.success ? Ok(response) : BadRequest(response);
         }
-
+         
         [HttpPost("accept-loan-request")]
         public async Task<IActionResult> ApproveLoan(ApproveLoanCommand request)
         {
