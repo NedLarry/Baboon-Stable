@@ -1,4 +1,5 @@
 ﻿using Application.Auth;
+using Application.EmailManagerr;
 using Application.Services;
 using Application.Services.interfaces;
 using Domain.Persistence;
@@ -47,6 +48,7 @@ namespace StrategicBaboon.Extensions
         {
             services.AddTransient<UserManager<ApplicationUser>>();
             services.AddTransient<AuthenticationManager>();
+            services.AddTransient<EmailManager>();
             services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(Assembly.GetExecutingAssembly()));
             services.AddTransient<ILoanRequestRepository, LoanRequestRepository>();
             services.AddTransient<IEmailVerificationRepository, EmailVerificationRepository>();

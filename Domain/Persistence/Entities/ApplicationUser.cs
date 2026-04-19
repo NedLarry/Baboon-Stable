@@ -11,8 +11,8 @@ namespace Domain.Persistence.Entities
     {
         public string FirstName { get; set; }
         public string LastName { get; set; }
-        public string BVN { get; set; }
-        public string NIN { get; set; }
+        public string? BVN { get; set; }
+        public string? NIN { get; set; }
         public bool EmailConfirmed { get; set; }
         public string? RefreshToken { get; set; }
         public DateTime? RefreshTokenExpiryTime { get; set; }

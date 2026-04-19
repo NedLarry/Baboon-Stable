@@ -9,7 +9,6 @@ namespace Domain.Enums
     public enum LoanApprovalStatus
     {
         Initiated = 0,
-        Pending,
         Approved,
         Disbursed,
     }

@@ -31,7 +31,6 @@ namespace StrategicBaboon.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("BVN")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("ConcurrencyStamp")
@@ -60,7 +59,6 @@ namespace StrategicBaboon.Migrations
                         .HasColumnType("datetimeoffset");
 
                     b.Property<string>("NIN")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("NormalizedEmail")
@@ -154,11 +152,11 @@ namespace StrategicBaboon.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<string>("ApprovedBy")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
-
-                    b.Property<long>("DurationInMonths")
-                        .HasColumnType("bigint");
 
                     b.Property<string>("InitiatedBy")
                         .HasColumnType("nvarchar(max)");
@@ -169,8 +167,11 @@ namespace StrategicBaboon.Migrations
                     b.Property<DateTime>("ModifiedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<long>("NumberOnInstallments")
-                        .HasColumnType("bigint");
+                    b.Property<DateTime>("PaybackDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 

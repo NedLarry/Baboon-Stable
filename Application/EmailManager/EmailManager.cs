@@ -8,7 +8,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace Application.EmailVerification
+namespace Application.EmailManagerr
 {
     public class EmailManager
     {
@@ -40,10 +40,82 @@ namespace Application.EmailVerification
 
                 using var smtpClient = new MailKit.Net.Smtp.SmtpClient();
 
-                await smtpClient.ConnectAsync(_configuration["EmailConnection:Host"], int.Parse(_configuration["EmailConnection:Port"]), true);
+                await smtpClient.ConnectAsync(_configuration["EmailConnection:Host"], int.Parse(_configuration["EmailConnection:Port"]));
                 await smtpClient.SendAsync(_mimeMessage);
 
                 await smtpClient.DisconnectAsync(true);
+
+                Log.Information("Email verification token sent successfully to user with email: {@email}", _user.Email);
+
+            }
+            catch (Exception)
+            {
+                Log.Error("An error occurred while sending email verification token to user with email: {@email}", _user.Email);
+                throw;
+            }
+
+        }
+
+        public async Task SendPasswordResetToken(string token, ApplicationUser _user)
+        {
+            try
+            {
+                //TODO: prepare connection
+                var from = new MailboxAddress(_configuration["EmailConnection:FromName"], _configuration["EmailConnection:FromEmail"]);
+                var to = new MailboxAddress($"{_user.FirstName} {_user.LastName}", _user.Email);
+
+                _mimeMessage.Subject = "Email Verification Token";
+                _mimeMessage.From.Add(from);
+                _mimeMessage.To.Add(to);
+
+                _mimeMessage.Body = new TextPart("plain")
+                {
+                    Text = $"Dear {_user.FirstName},\n\nPlease use the following token to reset your password: {token}\n\n"
+                };
+
+                using var smtpClient = new MailKit.Net.Smtp.SmtpClient();
+
+                await smtpClient.ConnectAsync(_configuration["EmailConnection:Host"], int.Parse(_configuration["EmailConnection:Port"]));
+                await smtpClient.SendAsync(_mimeMessage);
+
+                await smtpClient.DisconnectAsync(true);
+
+                Log.Information("Email verification token sent successfully to user with email: {@email}", _user.Email);
+
+            }
+            catch (Exception)
+            {
+                Log.Error("An error occurred while sending email verification token to user with email: {@email}", _user.Email);
+                throw;
+            }
+
+        }
+
+        public async Task SendPasswordResetSuccessEmail(ApplicationUser _user)
+        {
+            try
+            {
+                //TODO: prepare connection
+                var from = new MailboxAddress(_configuration["EmailConnection:FromName"], _configuration["EmailConnection:FromEmail"]);
+                var to = new MailboxAddress($"{_user.FirstName} {_user.LastName}", _user.Email);
+
+                _mimeMessage.Subject = "Email Verification Token";
+                _mimeMessage.From.Add(from);
+                _mimeMessage.To.Add(to);
+
+                _mimeMessage.Body = new TextPart("plain")
+                {
+                    Text = $"Dear {_user.FirstName}, your password has been successfully reset"
+                };
+
+                using var smtpClient = new MailKit.Net.Smtp.SmtpClient();
+
+                await smtpClient.ConnectAsync(_configuration["EmailConnection:Host"], int.Parse(_configuration["EmailConnection:Port"]));
+                await smtpClient.SendAsync(_mimeMessage);
+
+                await smtpClient.DisconnectAsync(true);
+
+                Log.Information("Email successfully to user with email: {@email}", _user.Email);
 
             }
             catch (Exception)

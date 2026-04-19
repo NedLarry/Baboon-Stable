@@ -8,11 +8,11 @@ namespace StrategicBaboon.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class AccountController : ControllerBase
+    public class OnboardingController : ControllerBase
     {
         private readonly ISender _mediatr;
 
-        public AccountController(ISender mediatr)
+        public OnboardingController(ISender mediatr)
         {
             _mediatr = mediatr;
         }
@@ -25,15 +25,6 @@ namespace StrategicBaboon.Controllers
             return response.success ? Ok(response) : BadRequest(response);
         }
 
-        [HttpPost("Login")]
-        public async Task<IActionResult> LoginUser(LoginCommand request)
-        {
-            var response = await _mediatr.Send(request);
-
-            return response.success ? Ok(response) : BadRequest(response);
-        }
-
-
         [HttpPost("refresh-token")] 
         [Authorize]
         public async Task<IActionResult> RefreshToken(RefreshTokenCommand  request)
@@ -45,6 +36,22 @@ namespace StrategicBaboon.Controllers
 
         [HttpPost("verify-email")]
         public async Task<IActionResult> EmailVerification(ValidateEmailTokenCommand request)
+        {
+            var response = await _mediatr.Send(request);
+
+            return response.success ? Ok(response) : BadRequest(response);
+        }
+
+        [HttpPost("forgot-password")]
+        public async Task<IActionResult> ForgotPassword(ForgotPasswordCommand request)
+        {
+            var response = await _mediatr.Send(request);
+
+            return response.success ? Ok(response) : BadRequest(response);
+        }
+
+        [HttpPost("reset-password")]
+        public async Task<IActionResult> ResetPassword(ResetPasswordCommand request)
         {
             var response = await _mediatr.Send(request);
 

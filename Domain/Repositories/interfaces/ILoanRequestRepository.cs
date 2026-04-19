@@ -1,4 +1,5 @@
-﻿using Domain.Persistence.Entities;
+﻿using Domain.Dtos;
+using Domain.Persistence.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,5 +10,6 @@ namespace Domain.Repositories.interfaces
 {
     public interface ILoanRequestRepository : IRepository<LoanRequest>
     {
+        IQueryable<LoanRequestDto> GetAllInitiatedRequests();
     }
 }

@@ -12,7 +12,7 @@ namespace Application.Features.Commands
     {
         public decimal Amount { get; set; }
 
-        public long DurationInMonths { get; set; }
+        public DateTime PaybackDate { get; set; }
 
         public decimal AmountToPayBack { get; set; }
     }
@@ -36,7 +36,7 @@ namespace Application.Features.Commands
                 var loanRequest = new LoanRequest
                 { 
                     Amount = request.Amount,
-                    DurationInMonths = request.DurationInMonths,
+                    PaybackDate = request.PaybackDate,
                     Status = LoanApprovalStatus.Initiated,
                     InitiatedBy = _userContext.Email,
                     CreatedAt = DateTime.UtcNow 

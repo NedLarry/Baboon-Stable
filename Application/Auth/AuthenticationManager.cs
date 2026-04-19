@@ -1,4 +1,5 @@
-﻿using Domain.Dtos;
+﻿using Application.EmailManagerr;
+using Domain.Dtos;
 using Domain.Persistence;
 using Domain.Persistence.Entities;
 using Microsoft.AspNetCore.Identity;
@@ -18,13 +19,15 @@ namespace Application.Auth
         private readonly IConfiguration _configuration;
         private ApplicationUser _user;
         private readonly ApplicationDbContext _context;
+        private readonly EmailManager _emailManager;
 
         public AuthenticationManager(UserManager<ApplicationUser> userManager, IConfiguration configuration,
-             ApplicationDbContext context)
+             ApplicationDbContext context, EmailManager emailManager)
         {
             _userManager = userManager;
             _configuration = configuration;
             _context = context;
+            _emailManager = emailManager;
         }
 
         public async Task<bool> ValidateUser(string email, string password)
@@ -50,10 +53,13 @@ namespace Application.Auth
             };
 
             await _context.EmailVerifications.AddAsync(emailVerificationToken);
-             await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync();
+
+
+            //TODO: Integrate email service to send the token to user's email
+            await _emailManager.SendEmailVerificationToken(token, _user);
 
             return new BaseResponse<LoginResponseDto> { success = true, message = "email verification sent; Verify your email then you can login. "};
-            //TODO: Integrate email service to send the token to user's email
         }
 
         public async Task<LoginResponseDto> CreateToken(ApplicationUser _user)

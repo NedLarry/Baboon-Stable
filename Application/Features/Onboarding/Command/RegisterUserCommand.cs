@@ -3,11 +3,7 @@ using Domain.Persistence.Entities;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
 using Serilog;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using Zedvance.Services.Identity.Application.Helpers;
 
 namespace Application.Features.Onboarding.Command
 {
@@ -17,8 +13,10 @@ namespace Application.Features.Onboarding.Command
         public string LastName { get; set; }
         public string Email { get; set; }
         public string Password { get; set; }
-        public string BVN { get; set; }
-        public string NIN { get; set; }
+        public string? BVN { get; set; }
+        public string? NIN { get; set; }
+
+        public string PhoneNumber { get; set; }
     }
 
     public class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, BaseResponse<RegisterUserCommandResponseDto>>
@@ -40,7 +38,8 @@ namespace Application.Features.Onboarding.Command
                     FirstName = request.FirstName,
                     LastName = request.LastName,
                     BVN = request.BVN,
-                    NIN = request.NIN
+                    NIN = request.NIN,
+                    PhoneNumber = PhoneNumberValidatorHelper.stripNumber(request.PhoneNumber)
                 };
 
                 var result = await _userManager.CreateAsync(user, request.Password);

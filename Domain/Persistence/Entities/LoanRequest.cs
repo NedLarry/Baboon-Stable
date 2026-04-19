@@ -8,9 +8,7 @@ namespace Domain.Persistence.Entities
         [Precision(18, 2)]
         public decimal Amount { get; set; }
 
-        public long DurationInMonths { get; set; }
-
-        public long NumberOnInstallments { get; set; }
+        public DateTime PaybackDate { get; set; }
 
         public string? ApprovedBy { get; set; }
 

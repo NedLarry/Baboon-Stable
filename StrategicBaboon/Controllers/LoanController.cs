@@ -42,5 +42,15 @@ namespace StrategicBaboon.Controllers
 
             return response.success ? Ok(response) : BadRequest(response);
         }
+
+        [HttpGet("loan-list")]
+        [AllowAnonymous]
+        public async Task<IActionResult> LoanRequestList()
+        {
+            var response = await _mediatr.Send(new LoanListQuery { });
+
+            return response.success ? Ok(response) : BadRequest(response);
+        }
+
     }
 }
