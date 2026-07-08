@@ -26,5 +26,11 @@ namespace Domain.Persistence
         public DbSet<ApplicationUser> ApplicationUsers { get; set; }
         public DbSet<LoanRequest> LoanRequests { get; set; }
         public DbSet<EmailVerification> EmailVerifications { get; set; }
+
+        public DbSet<Wallet> Wallets {get; set;}
+
+        public DbSet<WalletAccount> Accounts {get; set;}
+
+        public DbSet<Bank> Banks {get; set;} 
     }
 }

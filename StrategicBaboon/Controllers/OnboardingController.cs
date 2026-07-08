@@ -57,5 +57,13 @@ namespace StrategicBaboon.Controllers
 
             return response.success ? Ok(response) : BadRequest(response);
         }
+
+        [HttpGet("get-banks")]
+        public async Task<IActionResult> GetBanks()
+        {
+            var response = await _mediatr.Send(new GetBanksQuery());
+
+            return response.success ? Ok(response) : BadRequest(response);
+        }
     }
 }

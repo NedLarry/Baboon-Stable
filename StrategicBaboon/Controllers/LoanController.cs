@@ -8,7 +8,7 @@ namespace StrategicBaboon.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    [Authorize]
+    //[Authorize]
     public class LoanController : ControllerBase
     {
         private readonly ISender _mediatr;

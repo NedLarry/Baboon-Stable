@@ -63,14 +63,16 @@ builder.Services.AddSwaggerGen(c =>
 });
 
 builder.Services.ConfigureIdentity();
-builder.Services.ConfigureApplicationServices();
+builder.Services.ConfigureApplicationServices(builder.Configuration);
 builder.Services.AddHttpContextAccessor();
 builder.Services.ConfigureCors();
+builder.Services.AddHostedService<CreateAccountAndWalletJob>();
 
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
 {
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"), b => b.MigrationsAssembly("StrategicBaboon"));
+    //options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"), b => b.MigrationsAssembly("StrategicBaboon"));
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"), b => b.MigrationsAssembly("StrategicBaboon"));
 });
 
 builder.Services.AddMediatR(c =>

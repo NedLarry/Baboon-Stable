@@ -19,11 +19,9 @@ namespace Domain.Persistence.Entities
         public string ToUserId { get; set; }
 
         [ForeignKey(nameof(FromUserId))]
-        [NotMapped]
         public virtual ApplicationUser FromUser { get; set; } 
 
         [ForeignKey(nameof(ToUserId))]
-        [NotMapped]
         public virtual ApplicationUser ToUser { get; set; } 
     }
 }

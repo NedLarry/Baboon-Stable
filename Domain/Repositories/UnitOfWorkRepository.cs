@@ -20,6 +20,8 @@ namespace Domain.Repositories
 
         public IWalletTransactionRepository WalletTransactionRepository => new WalletTransactionRepository(_context);
 
+        public IWalletAccountRepository WalletAccountRepository => new WalletAccountRepository(_context);
+
         public async Task<bool> CommitAsync()
         {
             var result = await _context.SaveChangesAsync();

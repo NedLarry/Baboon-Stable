@@ -9,6 +9,7 @@ using Domain.Repositories.interfaces;
 using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Caching.StackExchangeRedis;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using System.Reflection;
@@ -44,16 +45,24 @@ namespace StrategicBaboon.Extensions
             .AddDefaultTokenProviders();
         }
 
-        public static void ConfigureApplicationServices(this IServiceCollection services)
+        public static void ConfigureApplicationServices(this IServiceCollection services, IConfiguration configuration)
         {
+            // Configure Redis caching
+            services.AddStackExchangeRedisCache(options =>
+            {
+                options.Configuration = configuration.GetConnectionString("Redis") ?? "localhost:6379";
+            });
+            
             services.AddTransient<UserManager<ApplicationUser>>();
             services.AddTransient<AuthenticationManager>();
             services.AddTransient<EmailManager>();
             services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(Assembly.GetExecutingAssembly()));
             services.AddTransient<ILoanRequestRepository, LoanRequestRepository>();
             services.AddTransient<IEmailVerificationRepository, EmailVerificationRepository>();
-            services.AddTransient<IUserContext, UserContext>();
+            services.AddScoped<IUserContext, UserContext>();
             services.AddTransient<IUnitOfworkRepository, UnitOfWorkRepository>();
+            services.AddScoped<INombaApiService, NombaApiService>();
+            services.AddScoped<IJobService, JobService>();
         }
 
         public static void ConfigureSwagger(this IServiceCollection services)

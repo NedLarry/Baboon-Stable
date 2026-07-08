@@ -39,5 +39,13 @@ namespace StrategicBaboon.Controllers
     
             return response.success ? Ok(response) : BadRequest(response);
         }
+
+        [HttpGet("user-dashboard")]
+        public async Task<IActionResult> UserDashboard()
+        {
+            var response = await _mediatr.Send(new GetUserDashboardDetailsQuery {});
+    
+            return response.success ? Ok(response) : BadRequest(response);
+        }
     }
 }

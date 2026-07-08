@@ -38,10 +38,10 @@ namespace Application.Features.Onboarding.Command
                 if (!isUserValid)
                     return new BaseResponse<LoginResponseDto> { success = false, message = "Invalid credentials entered" };
 
-                if(!await _authManager.UserEmailConfirmed())
-                {
-                    return await _authManager.SendEmailVerificationOtp();
-                }
+                // if(!await _authManager.UserEmailConfirmed())
+                // {
+                //     return await _authManager.SendEmailVerificationOtp();
+                // }
 
                 var response = await _authManager.CreateLoginToken();
 

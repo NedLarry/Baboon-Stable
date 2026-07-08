@@ -18,15 +18,18 @@ namespace Application.Features.Commands
     public class LoanListQueryHandler : IRequestHandler<LoanListQuery, BaseResponse<IQueryable<LoanRequestDto>>>
     {
         private readonly IUnitOfworkRepository _unitOfWorkRepository;
-        public LoanListQueryHandler(IUnitOfworkRepository unitOfWorkRepository)
+        private readonly INombaApiService _nombaApiService;
+        public LoanListQueryHandler(IUnitOfworkRepository unitOfWorkRepository, INombaApiService _nombaApiService)
         {
             _unitOfWorkRepository = unitOfWorkRepository;
+            this._nombaApiService = _nombaApiService;
         }
 
         public async Task<BaseResponse<IQueryable<LoanRequestDto>>> Handle(LoanListQuery request, CancellationToken cancellationToken)
         {
             try
             {
+
                 //Todo: Implement pagination and filtering in the future if needed
                 var loanRequests = _unitOfWorkRepository.LoanRequestRepository.GetAllInitiatedRequests();
 

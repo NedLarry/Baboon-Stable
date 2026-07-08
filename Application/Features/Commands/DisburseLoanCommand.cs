@@ -20,6 +20,8 @@ namespace Application.Features.Commands
     {
         private readonly IUserContext _userContext;
         private readonly IUnitOfworkRepository _unitOfworkRepository;
+
+        private readonly Object _lock = new Object();
         public DisburseLoanCommandHandler(IUserContext userContext, IUnitOfworkRepository unitOfworkRepository)
         {
             _userContext = userContext;
@@ -45,9 +47,14 @@ namespace Application.Features.Commands
 
                 //TODO: validations
 
-                walletToFund.Balance += request.Amount;
-                walletToFund.LastModifiedBy = _userContext.Email;
-                walletToFund.ModifiedAt = DateTime.UtcNow;
+                lock (_lock)
+                {
+                    walletToFund.Balance += request.Amount;
+                    walletToFund.LastModifiedBy = _userContext.Email;
+                    walletToFund.ModifiedAt = DateTime.UtcNow;
+                }
+
+
 
                 await _unitOfworkRepository.WalletRepository.UpdateAsync(walletToFund);
 

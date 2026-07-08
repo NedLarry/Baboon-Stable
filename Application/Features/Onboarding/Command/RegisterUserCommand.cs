@@ -13,8 +13,6 @@ namespace Application.Features.Onboarding.Command
         public string LastName { get; set; }
         public string Email { get; set; }
         public string Password { get; set; }
-        public string? BVN { get; set; }
-        public string? NIN { get; set; }
 
         public string PhoneNumber { get; set; }
     }
@@ -37,8 +35,6 @@ namespace Application.Features.Onboarding.Command
                     Email = request.Email,
                     FirstName = request.FirstName,
                     LastName = request.LastName,
-                    BVN = request.BVN,
-                    NIN = request.NIN,
                     PhoneNumber = PhoneNumberValidatorHelper.stripNumber(request.PhoneNumber)
                 };
 
