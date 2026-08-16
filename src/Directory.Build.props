@@ -1,0 +1,15 @@
+<Project>
+
+  <!--
+    Settings every project under src/ shares. Kept here rather than repeated in each csproj so
+    a framework bump is one edit, and so a new project cannot quietly land on different
+    nullability or language settings from the rest of the solution.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+</Project>
