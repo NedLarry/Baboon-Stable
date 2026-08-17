@@ -42,5 +42,16 @@ namespace StrategicBaboon.Controllers
 
             return response.success ? Ok(response) : BadRequest(response);
         }
+
+        /// <summary>
+        /// The audit trail, filtered and paged. Reading it is itself audited.
+        /// </summary>
+        [HttpGet("audit-trail")]
+        public async Task<IActionResult> GetAuditTrail([FromQuery] GetAuditTrailQuery query)
+        {
+            var response = await _mediatr.Send(query);
+
+            return response.success ? Ok(response) : BadRequest(response);
+        }
     }
 }

@@ -1,6 +1,8 @@
-using Application.Features.Accounts.Commands;
-using Application.Features.Accounts.Queries;
+using Application.Features.Onboarding.Queries;
+using Application.Features.UserProfile.Commands;
+using Application.Features.UserProfile.Queries;
 using Application.Features.Onboarding.Command;
+using Domain.Permissions;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -10,7 +12,9 @@ namespace StrategicBaboon.Controllers
     [Route("api/[controller]")]
     [ApiController]
     // Everything here is about the caller's own account, so authentication is the default and
-    // the two anonymous entry points opt out individually.
+    // the anonymous entry points opt out individually. Admins reach Login, Logout and their own
+    // profile; the wallet, PIN and dashboard actions below name the transacting roles, because
+    // an administrator has none of those things.
     [Authorize]
     public class AccountsController : ControllerBase
     {
@@ -56,6 +60,7 @@ namespace StrategicBaboon.Controllers
         }
 
         [HttpGet("user-dashboard")]
+        [Authorize(Roles = Roles.PlatformUsers)]
         public async Task<IActionResult> UserDashboard()
         {
             var response = await _mediatr.Send(new GetUserDashboardDetailsQuery {});
@@ -93,8 +98,42 @@ namespace StrategicBaboon.Controllers
             return response.success ? Ok(response) : BadRequest(response);
         }
 
+        /// <summary>
+        /// Whether the caller has a transaction PIN. The client calls this after registration
+        /// to decide whether to route to the set-up screen.
+        /// </summary>
+        [HttpGet("transaction-pin")]
+        [Authorize(Roles = Roles.PlatformUsers)]
+        public async Task<IActionResult> TransactionPinStatus()
+        {
+            var response = await _mediatr.Send(new GetTransactionPinStatusQuery());
+
+            return response.success ? Ok(response) : BadRequest(response);
+        }
+
+        /// <summary>Creates the transaction PIN. Only works when one is not already set.</summary>
+        [HttpPost("transaction-pin")]
+        [Authorize(Roles = Roles.PlatformUsers)]
+        public async Task<IActionResult> SetTransactionPin(SetTransactionPinCommand request)
+        {
+            var response = await _mediatr.Send(request);
+
+            return response.success ? Ok(response) : BadRequest(response);
+        }
+
+        /// <summary>Changes it. Requires the current PIN.</summary>
+        [HttpPut("transaction-pin")]
+        [Authorize(Roles = Roles.PlatformUsers)]
+        public async Task<IActionResult> ChangeTransactionPin(ChangeTransactionPinCommand request)
+        {
+            var response = await _mediatr.Send(request);
+
+            return response.success ? Ok(response) : BadRequest(response);
+        }
+
         /// <summary>The caller's wallet statement, newest first.</summary>
         [HttpGet("transactions")]
+        [Authorize(Roles = Roles.PlatformUsers)]
         public async Task<IActionResult> Transactions([FromQuery] int take = 50)
         {
             var response = await _mediatr.Send(new GetMyTransactionsQuery { Take = take });

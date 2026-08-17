@@ -1,8 +1,11 @@
+using StrategicBaboon.Background.Services;
 using Domain.Persistence.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog;
+
+namespace StrategicBaboon.Background.Jobs;
 
 public class CreateAccountAndWalletJob : BackgroundService
 {

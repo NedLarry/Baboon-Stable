@@ -1,3 +1,4 @@
+using StrategicBaboon.Background.Jobs;
 using Application;
 using Application.Common.Behavior;
 using Domain.Persistence;
@@ -5,6 +6,7 @@ using Domain.Persistence.Seed;
 using FluentValidation;
 using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
@@ -100,8 +102,22 @@ builder.Services.AddSwaggerGen(c =>
 builder.Services.ConfigureIdentity();
 builder.Services.ConfigureApplicationServices(builder.Configuration);
 builder.Services.AddHttpContextAccessor();
+// The local webhook simulator posts back to this instance through the real endpoint.
+builder.Services.AddHttpClient();
 builder.Services.ConfigureCors();
 builder.Services.AddHostedService<CreateAccountAndWalletJob>();
+builder.Services.AddHostedService<StrategicBaboon.Background.Jobs.SendEmailVerificationJob>();
+
+// The verification and reset emails both state how long their link lasts. Binding the token
+// lifespan to the same setting they read means the stated expiry cannot drift from the real one.
+builder.Services.Configure<DataProtectionTokenProviderOptions>(options =>
+{
+    var hours = int.TryParse(builder.Configuration["App:TokenExpiryHours"], out var configured) && configured > 0
+        ? configured
+        : 24;
+
+    options.TokenLifespan = TimeSpan.FromHours(hours);
+});
 
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
@@ -115,7 +131,13 @@ builder.Services.AddMediatR(c =>
 );
 
 builder.Services.AddValidatorsFromAssembly(typeof(ApplicationProgram).Assembly);
+// Order is execution order, outermost first:
+//   Audit   - wraps everything, so refusals and thrown PIN failures are recorded too
+//   Validation - rejects malformed input before any PIN attempt is counted against lockout
+//   Pin     - innermost, so a verified PIN is the last thing before the handler touches money
+builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuditBehavior<,>));
 builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
+builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionPinBehavior<,>));
 
 var app = builder.Build();
 

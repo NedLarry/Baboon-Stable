@@ -1,6 +1,7 @@
 ﻿using Application.Auth;
+using StrategicBaboon.Background.Services;
 using Application.Common.Helpers;
-using Application.EmailManagerr;
+using Application.Emails;
 using Application.Services;
 using Application.Services.interfaces;
 using Domain.Persistence;
@@ -14,6 +15,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Caching.StackExchangeRedis;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using Serilog;
 using System.Reflection;
 using System.Text;
 
@@ -59,19 +61,55 @@ namespace StrategicBaboon.Extensions
             
             services.AddTransient<UserManager<ApplicationUser>>();
             services.AddTransient<AuthenticationManager>();
-            services.AddTransient<EmailManager>();
+            services.AddTransient<IEmailManager, EmailManager>();
+
+            // Two swappable seams so the whole platform runs locally with no SMTP server, no
+            // Nomba credentials and no network. Both default to the mock: a fresh clone should
+            // work before anyone has been handed a secret. Flip the Mode to go live - nothing
+            // else changes, because composition and business logic sit above the seam.
+            var emailMode = configuration["EmailConnection:Mode"] ?? "Local";
+            var nombaMode = configuration["NombaConnection:Mode"] ?? "Mock";
+
+            if (emailMode.Equals("Smtp", StringComparison.OrdinalIgnoreCase))
+            {
+                services.AddTransient<IEmailDispatcher, SmtpEmailDispatcher>();
+            }
+            else
+            {
+                services.AddTransient<IEmailDispatcher, FileEmailDispatcher>();
+            }
+
+            if (nombaMode.Equals("Live", StringComparison.OrdinalIgnoreCase))
+            {
+                services.AddScoped<INombaApiService, NombaApiService>();
+            }
+            else
+            {
+                services.AddScoped<INombaApiService, MockNombaApiService>();
+            }
+
+            Log.Information("Email dispatch: {EmailMode}. Payment provider: {NombaMode}.", emailMode, nombaMode);
             services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(Assembly.GetExecutingAssembly()));
             services.AddTransient<ILoanRequestRepository, LoanRequestRepository>();
             services.AddTransient<IEmailVerificationRepository, EmailVerificationRepository>();
             services.AddScoped<IUserContext, UserContext>();
             services.AddTransient<IUnitOfworkRepository, UnitOfWorkRepository>();
-            services.AddScoped<INombaApiService, NombaApiService>();
             services.AddScoped<IJobService, JobService>();
+            // Administrators are configuration, not registration. Bound once here so the seeder
+            // stays free of a configuration dependency.
+            var admins = configuration.GetSection("Seeding:Admins").Get<List<AdminSeedAccount>>()
+                         ?? new List<AdminSeedAccount>();
+
+            services.AddSingleton<IEnumerable<AdminSeedAccount>>(admins);
             services.AddScoped<DatabaseSeeder>();
             services.AddScoped<IWalletLedgerService, WalletLedgerService>();
             services.AddScoped<ILoanFundingService, LoanFundingService>();
             services.AddScoped<ILoanEligibilityService, LoanEligibilityService>();
             services.AddScoped<IEmailVerificationService, EmailVerificationService>();
+            services.AddSingleton<IEmailTemplateRenderer, EmailTemplateRenderer>();
+            services.AddScoped<ITransactionPinService, TransactionPinService>();
+            services.AddScoped<IAuditTrailService, AuditTrailService>();
+            services.AddScoped<IRequestContext, RequestContext>();
             services.AddSingleton<IWebhookSignatureVerifier, WebhookSignatureVerifier>();
         }
 

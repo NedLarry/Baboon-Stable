@@ -1,3 +1,4 @@
+using StrategicBaboon.Background.Services;
 using Application.Features.Onboarding.Events;
 using Domain.Persistence.Entities;
 using MediatR;

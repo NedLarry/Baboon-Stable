@@ -1,9 +1,14 @@
 using Application.Common.Helpers;
-using Application.Features.Accounts.Queries;
+using Application.Features.UserProfile.Queries;
+using Application.Features.Loans.Commands;
+using Application.Features.Loans.Queries;
+using Domain.Permissions;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Serilog;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 
 namespace StrategicBaboon.Controllers
@@ -11,8 +16,10 @@ namespace StrategicBaboon.Controllers
     [Route("api/[controller]")]
     [ApiController]
     // This controller moves money. It carried no authorization at all, so anyone on the
-    // internet could credit any wallet and withdraw from the sub-account.
-    [Authorize]
+    // internet could credit any wallet and withdraw from the sub-account. Naming the two
+    // transacting roles rather than a bare [Authorize] also keeps Admin out: back-office staff
+    // have no wallet and no business moving anyone's money.
+    [Authorize(Roles = Roles.PlatformUsers)]
     public class PaymentsController : ControllerBase
     {
         /// <summary>Header the provider signs the raw callback body with.</summary>
@@ -100,35 +107,97 @@ namespace StrategicBaboon.Controllers
         }
 
         /// <summary>
-        /// Credits a wallet directly, for local testing in place of a real provider callback.
+        /// Fires a signed provider callback at this instance, as Nomba would.
         /// </summary>
         /// <remarks>
-        /// Only mapped outside production, and it still requires a signed-in caller who can
-        /// credit nobody's wallet but their own. Substitute the real callback and this can go.
+        /// The point of routing back through the real endpoint rather than calling the handler
+        /// directly is that everything downstream of it gets exercised locally: the signature is
+        /// computed with the configured secret and actually verified, and the idempotency check
+        /// on the reference actually runs. Calling the handler would skip both and prove nothing
+        /// about the path that will run in production.
+        /// <para>Not mapped in production. Substitute a real Nomba callback and delete this.</para>
         /// </remarks>
-        [HttpPost("fund-wallet")]
-        public async Task<IActionResult> FundWallet(FundWalletCommand request, [FromServices] IWebHostEnvironment environment)
+        [HttpPost("webhooks/nomba/simulate")]
+        public async Task<IActionResult> SimulateNombaWebhook(
+            SimulateWebhookRequest request,
+            [FromServices] IWebHostEnvironment environment,
+            [FromServices] IConfiguration configuration,
+            [FromServices] IHttpClientFactory httpClientFactory)
         {
             if (environment.IsProduction())
             {
                 return NotFound();
             }
 
-            var wallet = await _mediatr.Send(new GetMyWalletQuery());
-
-            if (!wallet.success || wallet.data is null)
+            var payload = JsonSerializer.Serialize(new
             {
-                return BadRequest(wallet);
+                bankAccountNumber = request.BankAccountNumber,
+                amount = request.Amount,
+                reference = request.Reference ?? $"SIM-{Guid.NewGuid():N}"[..20],
+                narration = request.Narration ?? "Simulated provider credit",
+            });
+
+            var client = httpClientFactory.CreateClient();
+            var message = new HttpRequestMessage(
+                HttpMethod.Post, $"{Request.Scheme}://{Request.Host}/api/Payments/webhooks/nomba")
+            {
+                Content = new StringContent(payload, Encoding.UTF8, "application/json")
+            };
+
+            // Signed with the same secret the verifier reads, so the callback is accepted exactly
+            // as a real one would be. With no secret configured the verifier waves it through.
+            var secret = configuration["NombaConnection:WebhookSecret"];
+
+            if (!string.IsNullOrWhiteSpace(secret))
+            {
+                using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secret));
+                message.Headers.Add(SignatureHeader,
+                    Convert.ToHexString(hmac.ComputeHash(Encoding.UTF8.GetBytes(payload))));
             }
 
-            if (!string.Equals(wallet.data.WalletIdentifier, request.BankAccountNumber, StringComparison.Ordinal))
+            var response = await client.SendAsync(message);
+
+            return new ContentResult
             {
-                return BadRequest(new { success = false, message = "You can only fund your own wallet here." });
+                StatusCode = (int)response.StatusCode,
+                Content = await response.Content.ReadAsStringAsync(),
+                ContentType = "application/json",
+            };
+        }
+
+        /// <summary>
+        /// Credits the caller's own wallet, confirmed with their transaction PIN.
+        /// </summary>
+        /// <remarks>
+        /// Stands in for a real provider callback while testing. The wallet is resolved from the
+        /// caller's identity rather than the request body, so it can only ever credit their own.
+        /// Not mapped in production.
+        /// </remarks>
+        [HttpPost("fund-wallet")]
+        public async Task<IActionResult> FundWallet(FundMyWalletCommand request, [FromServices] IWebHostEnvironment environment)
+        {
+            if (environment.IsProduction())
+            {
+                return NotFound();
             }
 
             var response = await _mediatr.Send(request);
 
             return response.success ? Ok(response) : BadRequest(response);
         }
+    }
+
+    /// <summary>Body for the local webhook simulator.</summary>
+    public class SimulateWebhookRequest
+    {
+        /// <summary>The virtual account the money supposedly landed on.</summary>
+        public string BankAccountNumber { get; set; } = string.Empty;
+
+        public decimal Amount { get; set; }
+
+        /// <summary>Reuse one to prove the idempotency check refuses a replay.</summary>
+        public string? Reference { get; set; }
+
+        public string? Narration { get; set; }
     }
 }

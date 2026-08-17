@@ -1,9 +1,12 @@
+using Application.Common.Helpers;
 using Domain.Persistence;
 using Domain.Persistence.Entities;
 using Domain.Repositories.interfaces;
 using Microsoft.AspNetCore.Identity;
 using Serilog;
 using StrategicBaboon.Extensions;
+
+namespace StrategicBaboon.Background.Services;
 
 public interface IJobService
 {
