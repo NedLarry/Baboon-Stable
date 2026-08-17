@@ -1,4 +1,5 @@
-﻿using Application.Features.Onboarding.Events;
+﻿using Application.Common.Behavior;
+using Application.Features.Onboarding.Events;
 using Domain.Dtos;
 using Domain.Enums;
 using Domain.Permissions;
@@ -6,12 +7,14 @@ using Domain.Persistence.Entities;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
 using Serilog;
-using Zedvance.Services.Identity.Application.Helpers;
+using Application.Common.Helpers;
 
 namespace Application.Features.Onboarding.Command
 {
-    public class RegisterUserCommand : IRequest<BaseResponse<RegisterUserCommandResponseDto>>
+    public class RegisterUserCommand : IRequest<BaseResponse<RegisterUserCommandResponseDto>>, IAuditableRequest
     {
+        public string AuditAction => "Account.Register";
+
         public string FirstName { get; set; }
         public string LastName { get; set; }
         public string Email { get; set; }

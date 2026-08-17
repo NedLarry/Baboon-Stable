@@ -70,6 +70,27 @@ namespace Domain.Persistence
             // exception the handler can report, instead of money quietly appearing.
             modelBuilder.Entity<Wallet>()
                 .UseXminAsConcurrencyToken();
+
+            // One PIN per user, enforced by the database rather than by whoever remembers to
+            // check first.
+            modelBuilder.Entity<TransactionPin>(entity =>
+            {
+                entity.HasIndex(p => p.UserId).IsUnique();
+
+                entity.HasOne(p => p.User)
+                    .WithOne()
+                    .HasForeignKey<TransactionPin>(p => p.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            // Audit rows carry the actor as plain strings and hold no foreign key to the user,
+            // so deleting an account cannot take the record of what it did with it.
+            modelBuilder.Entity<AuditTrail>(entity =>
+            {
+                entity.HasIndex(a => a.UserId);
+                entity.HasIndex(a => a.Action);
+                entity.HasIndex(a => a.CreatedAt);
+            });
         }
 
         public DbSet<ApplicationUser> ApplicationUsers { get; set; }
@@ -80,8 +101,13 @@ namespace Domain.Persistence
 
         public DbSet<WalletTransaction> WalletTransactions {get; set;}
 
-        public DbSet<WalletAccount> Accounts {get; set;}
+        public DbSet<WalletAccount> Accounts {get; set;} //BankAccounts
 
-        public DbSet<Bank> Banks {get; set;} 
+        public DbSet<Bank> Banks {get; set;}
+
+        public DbSet<TransactionPin> TransactionPins {get; set;}
+
+        public DbSet<AuditTrail> AuditTrails {get; set;}
+
     }
 }

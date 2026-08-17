@@ -12,6 +12,12 @@ namespace Domain.Dtos
         /// <summary>Every rule the caller currently fails. Empty when <see cref="CanApply"/> is true.</summary>
         public List<string> Reasons { get; set; } = new();
 
+        /// <summary>
+        /// Broken out from <see cref="Reasons"/> so the client can route straight to the PIN
+        /// set-up screen rather than parsing a sentence to work out what to do next.
+        /// </summary>
+        public bool HasTransactionPin { get; set; }
+
         public decimal MaximumAmount { get; set; }
 
         public int OutstandingLoanCount { get; set; }

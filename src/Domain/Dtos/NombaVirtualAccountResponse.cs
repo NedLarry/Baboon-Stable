@@ -1,3 +1,5 @@
+
+namespace Domain.Dtos;
 public class NombaVirtualAccountResponse
 {
     public string code { get; set; }

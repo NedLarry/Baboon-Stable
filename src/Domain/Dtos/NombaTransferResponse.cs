@@ -1,3 +1,5 @@
+
+namespace Domain.Dtos;
 public class NombaTransferResponse
 {
     public string code { get; set; }

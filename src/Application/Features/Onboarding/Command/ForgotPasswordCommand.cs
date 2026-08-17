@@ -1,4 +1,4 @@
-﻿using Application.EmailManagerr;
+﻿using Application.Emails;
 using Domain.Dtos;
 using Domain.Persistence.Entities;
 using Domain.Repositories.interfaces;
@@ -24,11 +24,11 @@ namespace Application.Features.Onboarding.Command
     {
         private readonly IUnitOfworkRepository _unitOfWorkRepo;
         private readonly UserManager<ApplicationUser> _userManager;
-        private readonly EmailManager _emailManager;
+        private readonly IEmailManager _emailManager;
 
         public ForgotPasswordCommandHandler(UserManager<ApplicationUser> userManager, 
             IUnitOfworkRepository unitOfWorkRepo,
-            EmailManager emailManager)
+            IEmailManager emailManager)
         {
             _unitOfWorkRepo = unitOfWorkRepo;
             _userManager = userManager;

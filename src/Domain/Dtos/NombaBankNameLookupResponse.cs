@@ -1,3 +1,5 @@
+
+namespace Domain.Dtos;
 public class NombaBankNameLookupResponse
 {
     public string code { get; set; }

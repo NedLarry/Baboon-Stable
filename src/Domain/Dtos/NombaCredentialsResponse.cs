@@ -1,3 +1,5 @@
+
+namespace Domain.Dtos;
 public class NombaCredentialsResponse
 {
     public string code { get; set; }

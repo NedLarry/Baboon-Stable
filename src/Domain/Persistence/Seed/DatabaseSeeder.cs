@@ -21,27 +21,51 @@ namespace Domain.Persistence.Seed
         private const string AdminEmail = "admin@baboon.test";
         private const string LenderEmail = "lender@baboon.test";
 
+        /// <summary>
+        /// A clean pair kept aside for walking the whole flow by hand: one lender with money to
+        /// put out, one borrower with no history at all. Held apart from the demo data above so
+        /// their state stays predictable - no part-paid loans, nothing already outstanding.
+        /// </summary>
+        public const string E2ELoanerEmail = "folake.loaner@baboon.test";
+
+        public const string E2ELoaneeEmail = "emeka.loanee@baboon.test";
+
+        /// <summary>Float for the end-to-end lender.</summary>
+        private const decimal E2ELoanerFloat = 500_000m;
+
         private readonly ApplicationDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly RoleManager<IdentityRole> _roleManager;
+        private readonly IReadOnlyList<AdminSeedAccount> _admins;
 
         public DatabaseSeeder(
             ApplicationDbContext context,
             UserManager<ApplicationUser> userManager,
-            RoleManager<IdentityRole> roleManager)
+            RoleManager<IdentityRole> roleManager,
+            IEnumerable<AdminSeedAccount>? admins = null)
         {
             _context = context;
             _userManager = userManager;
             _roleManager = roleManager;
+            _admins = (admins ?? Enumerable.Empty<AdminSeedAccount>()).Where(a => a.IsUsable()).ToList();
         }
 
         public async Task SeedAsync(CancellationToken cancellationToken = default)
         {
             await SeedRolesAsync();
 
+            // Administrators come from configuration and are reconciled on every start, ahead of
+            // the all-or-nothing guard below. Adding one to appsettings and restarting is the
+            // whole process - they never register, because UserRole has no Admin member.
+            await SeedConfiguredAdminsAsync(cancellationToken);
+
+            // Guarded per user rather than by the all-or-nothing check below, so this pair can
+            // be added to a database that was already seeded before they existed.
+            await SeedEndToEndUsersAsync(cancellationToken);
+
             // Roles are always reconciled, but the dummy data is only laid down once so that
             // restarting the app does not keep stacking duplicate loans onto the same users.
-            if (await _context.Users.AnyAsync(u => u.Email == AdminEmail, cancellationToken))
+            if (await _context.Users.AnyAsync(u => u.Email == LenderEmail, cancellationToken))
             {
                 Log.Information("Seed data already present, skipping");
                 return;
@@ -67,7 +91,6 @@ namespace Domain.Persistence.Seed
 
         private async Task SeedDataAsync(CancellationToken cancellationToken)
         {
-            var admin = await CreateUserAsync("Ada", "Admin", AdminEmail, "+2348030000001", Roles.Admin);
             var lender = await CreateUserAsync("Lucy", "Lender", LenderEmail, "+2348030000002", Roles.Loaner);
 
             var borrowers = new[]
@@ -125,6 +148,133 @@ namespace Domain.Persistence.Seed
                 loans.Count(l => l.Status == LoanApprovalStatus.PendingRepayment));
         }
 
+        /// <summary>
+        /// Creates the administrators listed under <c>Seeding:Admins</c>, skipping any that
+        /// already exist.
+        /// </summary>
+        /// <remarks>
+        /// Idempotent and run on every start, so the list in configuration is the source of
+        /// truth. Administrators get no wallet and no bank: they never transact, and every
+        /// controller but AdminController refuses them.
+        /// </remarks>
+        private async Task SeedConfiguredAdminsAsync(CancellationToken cancellationToken)
+        {
+            if (_admins.Count == 0)
+            {
+                Log.Warning("No administrators configured under Seeding:Admins - nobody can reach the admin endpoints.");
+                return;
+            }
+
+            foreach (var admin in _admins)
+            {
+                if (await _userManager.FindByEmailAsync(admin.Email) is not null)
+                {
+                    Log.Information("Admin {Email} already present", admin.Email);
+                    continue;
+                }
+
+                var user = new ApplicationUser
+                {
+                    UserName = admin.Email,
+                    Email = admin.Email,
+                    FirstName = admin.FirstName,
+                    LastName = admin.LastName,
+                    PhoneNumber = admin.PhoneNumber?.TrimStart('+'),
+                    // Complete on arrival: an administrator should only ever have to log in.
+                    EmailConfirmed = true,
+                    StateOfResidence = admin.StateOfResidence ?? "Lagos",
+                    EmploymentStatus = admin.EmploymentStatus ?? "Full-time Employed",
+                    // No wallet is created for an administrator, so this stays false rather than
+                    // leaving the background job trying to open a Nomba account for them forever.
+                    WalletCreated = null,
+                };
+
+                var result = await _userManager.CreateAsync(user, admin.Password ?? DefaultPassword);
+
+                if (!result.Succeeded)
+                {
+                    var errors = string.Join(", ", result.Errors.Select(e => e.Description));
+
+                    // Loud but not fatal: one malformed entry must not stop the app booting.
+                    Log.Error("Could not seed admin {Email}: {Errors}", admin.Email, errors);
+                    continue;
+                }
+
+                await _userManager.AddToRoleAsync(user, Roles.Admin);
+
+                Log.Information("Seeded Admin {Email}", admin.Email);
+            }
+        }
+
+        /// <summary>
+        /// Lays down the two hand-testing accounts, skipping any that already exist.
+        /// </summary>
+        /// <remarks>
+        /// Idempotent on purpose: unlike the demo data this has to be able to run against a
+        /// database that has already been seeded, so each user, wallet and bank is checked for
+        /// individually rather than behind one guard.
+        /// </remarks>
+        private async Task SeedEndToEndUsersAsync(CancellationToken cancellationToken)
+        {
+            var loaner = await EnsureUserAsync(
+                "Folake", "Adeyemi", E2ELoanerEmail, "+2348035000001", Roles.Loaner, cancellationToken);
+
+            var loanee = await EnsureUserAsync(
+                "Emeka", "Nwachukwu", E2ELoaneeEmail, "+2348035000002", Roles.Loanee, cancellationToken);
+
+            // The lender needs a balance to lend from; the borrower starts empty, which is what
+            // makes "fund the wallet, then repay" a real step rather than a formality.
+            await EnsureWalletAsync(loaner, E2ELoanerFloat, cancellationToken);
+            await EnsureWalletAsync(loanee, 0m, cancellationToken);
+
+            // A saved bank each, so withdrawal is reachable - transfer-to-bank refuses an
+            // account the caller has not saved.
+            await EnsureBankAsync(loaner, cancellationToken);
+            await EnsureBankAsync(loanee, cancellationToken);
+
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+
+        private async Task<ApplicationUser> EnsureUserAsync(
+            string firstName, string lastName, string email, string phoneNumber, string role,
+            CancellationToken cancellationToken)
+        {
+            var existing = await _userManager.FindByEmailAsync(email);
+
+            if (existing is not null)
+            {
+                Log.Information("Seed user {Email} already present", email);
+
+                return existing;
+            }
+
+            var user = await CreateUserAsync(firstName, lastName, email, phoneNumber, role);
+
+            Log.Information("Seeded {Role} {Email}", role, email);
+
+            return user;
+        }
+
+        private async Task EnsureWalletAsync(ApplicationUser user, decimal balance, CancellationToken cancellationToken)
+        {
+            if (await _context.Wallets.AnyAsync(w => w.UserId == user.Id, cancellationToken))
+            {
+                return;
+            }
+
+            await CreateWalletAsync(user, balance);
+        }
+
+        private async Task EnsureBankAsync(ApplicationUser user, CancellationToken cancellationToken)
+        {
+            if (await _context.Banks.AnyAsync(b => b.UserId == user.Id, cancellationToken))
+            {
+                return;
+            }
+
+            CreateBank(user);
+        }
+
         private async Task SeedRolesAsync()
         {
             foreach (var role in Roles.All)
@@ -163,7 +313,7 @@ namespace Domain.Persistence.Seed
             return user;
         }
 
-        private async Task CreateWalletAsync(ApplicationUser user)
+        private async Task CreateWalletAsync(ApplicationUser user, decimal openingBalance = 0m)
         {
             var account = new WalletAccount
             {
@@ -182,7 +332,7 @@ namespace Domain.Persistence.Seed
 
             await _context.Wallets.AddAsync(new Wallet
             {
-                Balance = 0m,
+                Balance = openingBalance,
                 UserId = user.Id,
                 WalletIdentifier = account.bankAccountNumber,
                 WalletAccount = account,

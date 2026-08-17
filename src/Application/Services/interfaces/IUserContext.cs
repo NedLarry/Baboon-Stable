@@ -8,11 +8,15 @@ namespace Application.Services.interfaces
 {
     public interface IUserContext
     {
-        string UserId { get; }
+        /// <summary>
+        /// The signed-in user's id, or null when the caller is anonymous. Nullable because
+        /// audit and other cross-cutting code runs on unauthenticated requests too.
+        /// </summary>
+        string? UserId { get; }
 
-        string Email { get; }
+        string? Email { get; }
 
-        string Name { get; }
+        string? Name { get; }
 
         string BearerToken { get; }
 

@@ -1,10 +1,17 @@
 using Domain.Dtos;
 
+namespace Domain.Dtos;
+
 /// <summary>
-/// Everything the dashboard renders, for either role. The borrower half was already here; the
-/// lender half was not, which is why a Loaner's dashboard came back empty despite the role
-/// being registerable.
+/// The dashboard, shaped by the caller's role.
 /// </summary>
+/// <remarks>
+/// The two roles do different jobs and need different numbers, so only the relevant section is
+/// populated: a Loanee gets <see cref="Borrowing"/> and a Loaner gets <see cref="Lending"/>,
+/// and the other is null. Returning both halves to everyone meant a lender's screen read
+/// "borrowed 0.00, outstanding 0.00" and a borrower carried a funded book they can never have.
+/// <see cref="DashboardType"/> tells the client which one to render.
+/// </remarks>
 public class UserDashboardDetailsDto
 {
     public string FirstName { get; set; } = string.Empty;
@@ -17,8 +24,32 @@ public class UserDashboardDetailsDto
 
     public IEnumerable<string> Roles { get; set; } = Array.Empty<string>();
 
-    // ---- borrower ----
+    /// <summary><c>Borrower</c> or <c>Lender</c> - which section below is filled in.</summary>
+    public string DashboardType { get; set; } = string.Empty;
 
+    /// <summary>Populated for a Loanee; null for a Loaner.</summary>
+    public BorrowerDashboardDto? Borrowing { get; set; }
+
+    /// <summary>Populated for a Loaner; null for a Loanee.</summary>
+    public LenderDashboardDto? Lending { get; set; }
+
+    // ---- shared: both roles hold a wallet and a statement ----
+
+    public WalletTransactionDto[] Transactions { get; set; } = Array.Empty<WalletTransactionDto>();
+
+    public bool WalletCreated { get; set; }
+
+    public decimal WalletBalance { get; set; }
+
+    public WalletDto? Wallet { get; set; }
+
+    /// <summary>False until the user sets one; the client routes to set-up on false.</summary>
+    public bool HasTransactionPin { get; set; }
+}
+
+/// <summary>What a Loanee's dashboard shows: what they owe and when.</summary>
+public class BorrowerDashboardDto
+{
     public decimal TotalBorrowedAmount { get; set; }
 
     public decimal TotalOutstandingAmount { get; set; }
@@ -34,21 +65,27 @@ public class UserDashboardDetailsDto
 
     public decimal NextRepaymentAmount { get; set; }
 
-    // ---- lender ----
+    /// <summary>Whether they can open another request right now, and why not if not.</summary>
+    public bool CanRequestLoan { get; set; }
 
+    public decimal MaximumLoanAmount { get; set; }
+
+    public string CreditRating { get; set; } = "Unrated";
+}
+
+/// <summary>What a Loaner's dashboard shows: what they have out and what is coming back.</summary>
+public class LenderDashboardDto
+{
     public FundedLoanDto[] FundedLoans { get; set; } = Array.Empty<FundedLoanDto>();
 
     public decimal TotalDisbursed { get; set; }
 
     public decimal OutstandingToCollect { get; set; }
 
-    // ---- shared ----
+    public decimal TotalCollected { get; set; }
 
-    public WalletTransactionDto[] Transactions { get; set; } = Array.Empty<WalletTransactionDto>();
+    public int ActiveLoanCount { get; set; }
 
-    public bool WalletCreated { get; set; }
-
-    public decimal WalletBalance { get; set; }
-
-    public WalletDto? Wallet { get; set; }
+    /// <summary>Requests on the market waiting for a lender - what they can act on today.</summary>
+    public int OpenRequestsOnMarket { get; set; }
 }

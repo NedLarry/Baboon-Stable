@@ -7,6 +7,8 @@ using System.Text.Json.Serialization;
 using Microsoft.Extensions.Caching.Distributed;
 using System.Text.Json;
 
+namespace Application.Common.Helpers;
+
 public interface INombaApiService
 {
     Task<NombaCredentialsResponse> GetNombaCredentialsAsync();

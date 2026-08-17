@@ -1,3 +1,5 @@
+using Application.Common.Helpers;
+using Application.Common.Behavior;
 using Application.Common.Mapping;
 using Application.Services.interfaces;
 using Domain.Dtos;
@@ -5,6 +7,8 @@ using Domain.Persistence.Entities;
 using Domain.Repositories.interfaces;
 using MediatR;
 using Serilog;
+
+namespace Application.Features.Onboarding.Command;
 
 /// <summary>
 /// Saves a bank account the user can later withdraw to.
@@ -15,8 +19,12 @@ using Serilog;
 /// caller's token, and the account name is confirmed with the provider before it is stored so
 /// a typo does not surface as a failed transfer weeks later.
 /// </remarks>
-public class AddBankCommand : IRequest<BaseResponse<BankDto>>
+public class AddBankCommand : IRequest<BaseResponse<BankDto>>, IAuditableRequest
 {
+    public string AuditAction => "Account.AddBank";
+
+    public string? AuditEntityType => "BankAccount";
+
     public string BankCode { get; set; }
     public string? BankName { get; set; }
     public string AccountNumber { get; set; }

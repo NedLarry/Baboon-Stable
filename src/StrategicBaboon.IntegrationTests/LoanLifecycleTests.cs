@@ -1,4 +1,5 @@
-using Application.Features.Commands;
+using Application.Features.Loans.Commands;
+using Application.Features.Loans.Queries;
 using Domain.Dtos;
 using Domain.Enums;
 using Domain.Persistence.Seed;
@@ -78,14 +79,30 @@ public class LoanLifecycleTests
         var borrowerToken = await LogIn(BorrowerEmail);
         var lenderToken = await LogIn(LenderEmail);
 
+        // ---- neither can move money until a PIN exists -----------------------------------
+        const string BorrowerPin = "4071";
+        const string LenderPin = "8256";
+
+        await Post<object>(borrowerToken, "/api/Accounts/transaction-pin",
+            new { pin = BorrowerPin, confirmPin = BorrowerPin }, expectData: false);
+        await Post<object>(lenderToken, "/api/Accounts/transaction-pin",
+            new { pin = LenderPin, confirmPin = LenderPin }, expectData: false);
+
+        var pinStatus = await Get<TransactionPinStatusDto>(borrowerToken, "/api/Accounts/transaction-pin");
+        Assert.That(pinStatus.HasTransactionPin, Is.True);
+
         var openingBorrowerBalance = await Balance(borrowerToken);
         var openingLenderBalance = await Balance(lenderToken);
 
         // ---- the borrower is eligible ----------------------------------------------------
         var eligibility = await Get<LoanEligibilityDto>(borrowerToken, "/api/Loan/eligibility");
 
-        Assert.That(eligibility.CanApply, Is.True,
-            $"the seeded borrower settled their only loan, so they should qualify: {string.Join(" ", eligibility.Reasons)}");
+        Assert.Multiple(() =>
+        {
+            Assert.That(eligibility.CanApply, Is.True,
+                $"the seeded borrower settled their only loan, so they should qualify: {string.Join(" ", eligibility.Reasons)}");
+            Assert.That(eligibility.HasTransactionPin, Is.True, "the PIN was just set");
+        });
 
         // ---- they request a loan, in the shape the client sends --------------------------
         const decimal principal = 100_000m;
@@ -118,13 +135,39 @@ public class LoanLifecycleTests
         Assert.That(JsonSerializer.Serialize(listed), Does.Not.Contain("@"),
             "no email address should reach the market listing");
 
-        // ---- the borrower cannot fund their own request ----------------------------------
-        var selfFund = await _client.SendAsync(Request(HttpMethod.Post, borrowerToken, $"/api/Loan/{loan.Id}/fund"));
+        // ---- a borrower cannot fund at all: the role filter refuses before the handler ----
+        var selfFund = await PostRaw(borrowerToken, $"/api/Loan/{loan.Id}/fund", new { transactionPin = BorrowerPin });
 
-        Assert.That(selfFund.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(selfFund.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden),
+            "funding is Loaner-only, so a Loanee never reaches the handler's own self-funding check");
+
+        // ---- and the reverse: a lender cannot open a request ------------------------------
+        var lenderApplies = await PostRaw(lenderToken, "/api/Loan", new
+        {
+            amount = 10_000m,
+            amountToPayBack = 11_000m,
+            paybackDate = DateTime.UtcNow.AddDays(30),
+            loanPurpose = "Should never happen",
+            loanType = "Personal",
+        });
+
+        Assert.That(lenderApplies.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden),
+            "a Loaner can approve and fund, never borrow");
+
+        // ---- and a wrong PIN stops the lender cold, before anything moves ----------------
+        var wrongPin = await PostRaw(lenderToken, $"/api/Loan/{loan.Id}/fund", new { transactionPin = "9999" });
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(wrongPin.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden),
+                "a refused PIN is a 403, not a 500");
+            Assert.That(await Balance(lenderToken), Is.EqualTo(openingLenderBalance),
+                "nothing may move on a failed PIN");
+        });
 
         // ---- the lender funds it ---------------------------------------------------------
-        var funded = await Post<FundedLoanDto>(lenderToken, $"/api/Loan/{loan.Id}/fund", new { });
+        var funded = await Post<FundedLoanDto>(lenderToken, $"/api/Loan/{loan.Id}/fund",
+            new { transactionPin = LenderPin });
 
         Assert.That(funded.Status, Is.EqualTo(LoanApprovalStatus.Disbursed),
             "disbursement used to leave the status on Approved forever");
@@ -137,12 +180,14 @@ public class LoanLifecycleTests
         });
 
         // ---- overpaying is refused -------------------------------------------------------
-        var overpay = await PostRaw(borrowerToken, $"/api/Loan/{loan.Id}/repay", new { amount = 500_000m });
+        var overpay = await PostRaw(borrowerToken, $"/api/Loan/{loan.Id}/repay",
+            new { amount = 500_000m, transactionPin = BorrowerPin });
 
         Assert.That(overpay.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
 
         // ---- a part payment moves it to PendingRepayment ---------------------------------
-        var partial = await Post<RepaymentResultDto>(borrowerToken, $"/api/Loan/{loan.Id}/repay", new { amount = 50_000m });
+        var partial = await Post<RepaymentResultDto>(borrowerToken, $"/api/Loan/{loan.Id}/repay",
+            new { amount = 50_000m, transactionPin = BorrowerPin });
 
         Assert.Multiple(() =>
         {
@@ -157,13 +202,14 @@ public class LoanLifecycleTests
         // somewhere. Stands in for a provider callback.
         await Post<WalletDto>(borrowerToken, "/api/Payments/fund-wallet", new
         {
-            bankAccountNumber = BorrowerWalletId,
             amount = 50_000m,
-            reference = $"IT-FUND-{Guid.NewGuid():N}",
+            narration = "Integration test top-up",
+            transactionPin = BorrowerPin,
         });
 
         // ---- settling it: no amount means pay the balance --------------------------------
-        var settlement = await Post<RepaymentResultDto>(borrowerToken, $"/api/Loan/{loan.Id}/repay", new { });
+        var settlement = await Post<RepaymentResultDto>(borrowerToken, $"/api/Loan/{loan.Id}/repay",
+            new { transactionPin = BorrowerPin });
 
         Assert.Multiple(() =>
         {
@@ -182,10 +228,25 @@ public class LoanLifecycleTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(borrowerDashboard.TotalOutstandingAmount, Is.EqualTo(0m));
-            Assert.That(borrowerDashboard.DueLoans, Is.Empty);
+            // Role-shaped: a borrower gets Borrowing and no Lending at all.
+            Assert.That(borrowerDashboard.DashboardType, Is.EqualTo("Borrower"));
+            Assert.That(borrowerDashboard.Lending, Is.Null, "a borrower has no funded book");
+            Assert.That(borrowerDashboard.Borrowing, Is.Not.Null);
+            Assert.That(borrowerDashboard.Borrowing!.TotalOutstandingAmount, Is.EqualTo(0m));
+            Assert.That(borrowerDashboard.Borrowing.DueLoans, Is.Empty);
             Assert.That(borrowerDashboard.Transactions, Is.Not.Empty,
                 "the statement came back empty while the ledger was keyed by email");
+            Assert.That(borrowerDashboard.HasTransactionPin, Is.True);
+        });
+
+        var lenderDashboard = await Get<UserDashboardDetailsDto>(lenderToken, "/api/Accounts/user-dashboard");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(lenderDashboard.DashboardType, Is.EqualTo("Lender"));
+            Assert.That(lenderDashboard.Borrowing, Is.Null, "a lender does not borrow");
+            Assert.That(lenderDashboard.Lending, Is.Not.Null);
+            Assert.That(lenderDashboard.Lending!.TotalDisbursed, Is.GreaterThan(0m));
         });
 
         var lenderBook = await Get<FundedLoanSummaryDto>(lenderToken, "/api/Loan/funded");
@@ -244,14 +305,14 @@ public class LoanLifecycleTests
         return await _client.SendAsync(request);
     }
 
-    private async Task<T> Post<T>(string token, string url, object payload) =>
-        await Read<T>(await PostRaw(token, url, payload));
+    private async Task<T> Post<T>(string token, string url, object payload, bool expectData = true) =>
+        await Read<T>(await PostRaw(token, url, payload), expectData);
 
     /// <summary>
     /// Unwraps the BaseResponse envelope, failing with the server's own message rather than a
     /// null reference three assertions later.
     /// </summary>
-    private static async Task<T> Read<T>(HttpResponseMessage response)
+    private static async Task<T> Read<T>(HttpResponseMessage response, bool expectData = true)
     {
         var raw = await response.Content.ReadAsStringAsync();
 
@@ -263,7 +324,10 @@ public class LoanLifecycleTests
 
         Assert.That(envelope, Is.Not.Null, $"could not read the response body: {raw}");
         Assert.That(envelope!.success, Is.True, envelope.message);
-        Assert.That(envelope.data, Is.Not.Null, $"the call succeeded with no payload: {raw}");
+        if (expectData)
+        {
+            Assert.That(envelope.data, Is.Not.Null, $"the call succeeded with no payload: {raw}");
+        }
 
         return envelope.data;
     }

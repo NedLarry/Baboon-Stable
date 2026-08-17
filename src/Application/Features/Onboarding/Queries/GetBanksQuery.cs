@@ -1,5 +1,8 @@
+using Application.Common.Helpers;
 using Domain.Dtos;
 using MediatR;
+
+namespace Application.Features.Onboarding.Queries;
 
 public class GetBanksQuery : IRequest<BaseResponse<NombaBanksLookup>>
 {

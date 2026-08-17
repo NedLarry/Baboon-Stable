@@ -6,6 +6,8 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 
+namespace Application.Features.Onboarding.Queries;
+
 /// <summary>
 /// The caller's saved bank accounts. Distinct from <c>get-banks</c>, which returns the
 /// provider's directory of every institution in the country.

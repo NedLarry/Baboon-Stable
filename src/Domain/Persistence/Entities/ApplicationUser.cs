@@ -13,7 +13,15 @@ namespace Domain.Persistence.Entities
         public string LastName { get; set; }
         public string? BVN { get; set; }
         public string? NIN { get; set; }
-        public bool EmailConfirmed { get; set; }
+
+        // EmailConfirmed is deliberately NOT redeclared here. It used to be, which created two
+        // properties of that name: UserManager.ConfirmEmailAsync and IsEmailConfirmedAsync are
+        // compiled against the IdentityUser constraint and so read and wrote the base one, while
+        // EF mapped and persisted the derived one. Confirmation only appeared to work because
+        // ValidateEmailTokenCommand set the derived property by hand straight afterwards, and
+        // IsEmailConfirmedAsync answered false for everyone regardless. Inheriting it leaves one
+        // property, one column, and one answer.
+
         public string? RefreshToken { get; set; }
         public DateTime? RefreshTokenExpiryTime { get; set; }
 

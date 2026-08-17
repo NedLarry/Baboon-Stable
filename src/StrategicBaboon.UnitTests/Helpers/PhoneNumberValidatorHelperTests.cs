@@ -1,4 +1,4 @@
-using Zedvance.Services.Identity.Application.Helpers;
+using Application.Common.Helpers;
 
 namespace StrategicBaboon.UnitTests.Helpers;
 

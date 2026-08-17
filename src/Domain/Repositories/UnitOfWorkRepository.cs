@@ -24,6 +24,10 @@ namespace Domain.Repositories
 
         public IBankRepository BankRepository => new BankRepository(_context);
 
+        public ITransactionPinRepository TransactionPinRepository => new TransactionPinRepository(_context);
+
+        public IAuditTrailRepository AuditTrailRepository => new AuditTrailRepository(_context);
+
         public async Task<bool> CommitAsync()
         {
             var result = await _context.SaveChangesAsync();

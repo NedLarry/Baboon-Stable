@@ -29,5 +29,9 @@ namespace Domain.Repositories.interfaces
         IWalletAccountRepository WalletAccountRepository { get; }
 
         IBankRepository BankRepository { get; }
+
+        ITransactionPinRepository TransactionPinRepository { get; }
+
+        IAuditTrailRepository AuditTrailRepository { get; }
     }
 }

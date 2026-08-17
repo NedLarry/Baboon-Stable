@@ -1,5 +1,6 @@
 using Application.Common.Validators;
-using Application.Features.Commands;
+using Application.Features.Loans.Commands;
+using Application.Features.Loans.Queries;
 using Domain.Enums;
 using FluentValidation.Results;
 

@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Zedvance.Services.Identity.Application.Helpers;
+using Application.Common.Helpers;
 
 namespace Application.Common.Validators
 {

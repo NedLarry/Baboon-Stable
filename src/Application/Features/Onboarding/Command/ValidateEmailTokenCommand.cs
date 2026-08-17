@@ -1,37 +1,32 @@
-﻿using Application.Services.interfaces;
 using Domain.Dtos;
 using Domain.Persistence.Entities;
 using Domain.Repositories.interfaces;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
 using Serilog;
-using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Net.Http.Headers;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Application.Features.Onboarding.Command
 {
     public class ValidateEmailTokenCommand : IRequest<BaseResponse>
     {
         [EmailAddress]
-        public string EmailAddress { get; set; } 
-        public string EmailToken { get; set; } 
+        public string EmailAddress { get; set; }
+
+        public string EmailToken { get; set; }
     }
 
     public class ValidaEmailTokenCommandHandler : IRequestHandler<ValidateEmailTokenCommand, BaseResponse>
     {
         private readonly UserManager<ApplicationUser> _userManager;
-        private readonly IEmailVerificationRepository _emailVerificationRepository;
+        private readonly IUnitOfworkRepository _unitOfWork;
 
-        public ValidaEmailTokenCommandHandler(UserManager<ApplicationUser> userManager,
-            IEmailVerificationRepository emailVerificationRepository)
+        public ValidaEmailTokenCommandHandler(
+            UserManager<ApplicationUser> userManager,
+            IUnitOfworkRepository unitOfWork)
         {
             _userManager = userManager;
-            _emailVerificationRepository = emailVerificationRepository;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<BaseResponse> Handle(ValidateEmailTokenCommand request, CancellationToken cancellationToken)
@@ -51,40 +46,51 @@ namespace Application.Features.Onboarding.Command
                     };
                 }
 
-                //TODO: call emailRepository to retrieve the saved token
-                var emailVerification = await _emailVerificationRepository.GetSingleAsync(c => c.Email.Equals(validatingUser.Email));
-
-                if (emailVerification is null)
+                // Idempotent on purpose. The link is a GET, and corporate mail gateways routinely
+                // fetch URLs in email to scan them - so the token can be spent before the user
+                // ever clicks. Treating an already-confirmed address as success means the human
+                // still lands on "you're verified" rather than on an error they cannot act on.
+                if (await _userManager.IsEmailConfirmedAsync(validatingUser))
                 {
-                    Log.Information("Email verification does not exist for user with email: {@email}", request.EmailAddress);
-                    return new BaseResponse
-                    {
-                        success = false,
-                        message = "Email verification not initiated"
-                    };
+                    return new BaseResponse { success = true, message = "Email already confirmed, proceed to login" };
                 }
 
                 var result = await _userManager.ConfirmEmailAsync(validatingUser, request.EmailToken);
 
                 if (!result.Succeeded)
                 {
-                    Log.Information("Token provided does not match token sent :{@provided}, :{@sent}", request.EmailToken, emailVerification.Token);
+                    var errors = string.Join(", ", result.Errors.Select(e => e.Description));
+                    Log.Information("Email confirmation rejected for {Email}: {Errors}", request.EmailAddress, errors);
 
                     return new BaseResponse
                     {
                         success = false,
-                        message = "Invalid token provided"
+                        message = "That link is invalid or has expired."
                     };
                 }
 
-                validatingUser.EmailConfirmed = true;
-                var emailConfrimationUpdate = await _userManager.UpdateAsync(validatingUser);
+                // ConfirmEmailAsync persists the user itself. The verification row is stamped so
+                // the retry job stops considering this address.
+                var verification = await _unitOfWork.EmailVerificationRepository
+                    .GetSingleAsync(v => v.Email == validatingUser.Email);
 
-                return emailConfrimationUpdate.Succeeded ? new BaseResponse { success = true, message = "Email confirmed, proceed to login" } : new BaseResponse { success = false, message = "an error occured confirming email" };
+                if (verification is not null)
+                {
+                    verification.ConfirmedAt = DateTime.UtcNow;
+                    verification.ModifiedAt = DateTime.UtcNow;
+
+                    await _unitOfWork.EmailVerificationRepository.UpdateAsync(verification);
+                    await _unitOfWork.CommitAsync();
+                }
+
+                Log.Information("Email confirmed for {Email}", validatingUser.Email);
+
+                return new BaseResponse { success = true, message = "Email confirmed, proceed to login" };
             }
             catch (Exception ex)
             {
                 Log.Error(ex, "an error occured validating email token: {@error}", ex.Message);
+
                 return new BaseResponse
                 {
                     success = false,

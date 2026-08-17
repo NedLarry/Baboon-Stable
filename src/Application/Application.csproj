@@ -3,6 +3,15 @@
   <!-- TargetFramework, Nullable and ImplicitUsings come from src/Directory.Build.props. -->
 
   <ItemGroup>
+    <!--
+      Embedded, not copied to disk: the bodies then travel inside the DLL, so there is no
+      content-root-relative path to resolve differently between the IDE, `dotnet run` and a
+      published container. Resource names come out as Application.Emails.Templates.*.html.
+    -->
+    <EmbeddedResource Include="Emails\Templates\*.html" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="FluentValidation" Version="12.1.1" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.1.1" />
     <PackageReference Include="libphonenumber-csharp" Version="9.0.28" />

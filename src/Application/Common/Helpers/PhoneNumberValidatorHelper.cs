@@ -3,7 +3,7 @@ using PhoneNumbers;
 using Serilog;
 using PhoneNumber = PhoneNumbers.PhoneNumber;
 
-namespace Zedvance.Services.Identity.Application.Helpers;
+namespace Application.Common.Helpers;
 
 public static class PhoneNumberValidatorHelper
 {

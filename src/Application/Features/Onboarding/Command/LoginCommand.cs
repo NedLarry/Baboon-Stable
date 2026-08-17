@@ -1,4 +1,5 @@
 ﻿using Application.Auth;
+using Application.Common.Behavior;
 using Domain.Dtos;
 using FluentValidation;
 using MediatR;
@@ -11,8 +12,10 @@ using System.Threading.Tasks;
 
 namespace Application.Features.Onboarding.Command
 {
-    public class LoginCommand : IRequest<BaseResponse<LoginResponseDto>>
+    public class LoginCommand : IRequest<BaseResponse<LoginResponseDto>>, IAuditableRequest
     {
+        public string AuditAction => "Account.Login";
+
         [EmailAddress]
         public string email { get; set; }
 

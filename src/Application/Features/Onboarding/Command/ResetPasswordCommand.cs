@@ -1,4 +1,5 @@
-﻿using Application.EmailManagerr;
+﻿using Application.Emails;
+using Application.Common.Behavior;
 using Domain.Dtos;
 using Domain.Persistence.Entities;
 using Domain.Repositories.interfaces;
@@ -13,13 +14,15 @@ using System.Threading.Tasks;
 
 namespace Application.Features.Onboarding.Command
 {
-    public class ResetPasswordCommand : IRequest<BaseResponse>
+    public class ResetPasswordCommand : IRequest<BaseResponse>, IAuditableRequest
     {
+        public string AuditAction => "Account.ResetPassword";
+
         public string Email { get; set; }
 
         public string NewPassword { get; set; }
 
-        public string ConfirmPassowrd { get; set; }
+        public string ConfirmPassword { get; set; }
 
         public string Token { get; set; }
 
@@ -29,11 +32,11 @@ namespace Application.Features.Onboarding.Command
     {
         private readonly IUnitOfworkRepository _unitOfWorkRepo;
         private readonly UserManager<ApplicationUser> _userManager;
-        private readonly EmailManager _emailManager;
+        private readonly IEmailManager _emailManager;
 
         public ResetPasswordCommandHandler(UserManager<ApplicationUser> userManager,
             IUnitOfworkRepository unitOfWorkRepo,
-            EmailManager emailManager)
+            IEmailManager emailManager)
         {
             _unitOfWorkRepo = unitOfWorkRepo;
             _userManager = userManager;
@@ -55,7 +58,7 @@ namespace Application.Features.Onboarding.Command
                         message = "User not found."
                     };
                 }
-                if (request.NewPassword != request.ConfirmPassowrd)
+                if (request.NewPassword != request.ConfirmPassword)
                 {
                     return new BaseResponse
                     {

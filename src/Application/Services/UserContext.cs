@@ -14,35 +14,19 @@ namespace Application.Services
     {
         private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public string UserId => _httpContextAccessor.HttpContext?.User?.FindFirst("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier").Value;
+        // Every accessor below returns null for an anonymous caller rather than throwing.
+        // FindFirst returns null when the claim is absent, so the previous ".Value" threw a
+        // NullReferenceException on every unauthenticated request. The audit service caught it
+        // and dropped the row - which meant login, registration, password reset and email
+        // verification produced no audit trail at all, including failed login attempts.
+        public string? UserId => Claim(ClaimTypes.NameIdentifier);
 
-        public string Email
-        {
-            get
-            {
-                object obj = _httpContextAccessor.HttpContext?.User?.FindFirst("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress").Value;
-                if (obj == null)
-                {
-                    HttpContext? httpContext = _httpContextAccessor.HttpContext;
-                    if (httpContext == null)
-                    {
-                        return null;
-                    }
+        public string? Email => Claim(ClaimTypes.Email) ?? Claim("unique_name");
 
-                    ClaimsPrincipal user = httpContext.User;
-                    if (user == null)
-                    {
-                        return null;
-                    }
+        public string? Name => Claim(ClaimTypes.Name);
 
-                    obj = user.FindFirst("unique_name").Value;
-                }
-
-                return (string)obj;
-            }
-        }
-
-        public string Name => _httpContextAccessor.HttpContext?.User?.FindFirst("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name").Value;
+        private string? Claim(string type) =>
+            _httpContextAccessor.HttpContext?.User?.FindFirst(type)?.Value;
 
         public string BearerToken
         {

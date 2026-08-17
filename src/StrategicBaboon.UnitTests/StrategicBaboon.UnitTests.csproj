@@ -21,6 +21,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Application\Application.csproj" />
+    <!-- Needed to reflect over the controllers and assert their authorization attributes. -->
+    <ProjectReference Include="..\StrategicBaboon\StrategicBaboon.csproj" />
     <ProjectReference Include="..\Domain\Domain.csproj" />
   </ItemGroup>
 

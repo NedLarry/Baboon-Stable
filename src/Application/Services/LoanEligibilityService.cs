@@ -1,7 +1,9 @@
 using Domain.Dtos;
 using Domain.Enums;
+using Domain.Permissions;
 using Domain.Persistence.Entities;
 using Domain.Repositories.interfaces;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Application.Services
@@ -23,6 +25,8 @@ namespace Application.Services
     /// </remarks>
     public class LoanEligibilityService : ILoanEligibilityService
     {
+        private readonly ITransactionPinService _pinService;
+
         /// <summary>Ceiling for a first-time borrower, in naira.</summary>
         private const decimal BaseLimit = 100_000m;
 
@@ -32,10 +36,16 @@ namespace Application.Services
         private const int BaseScore = 550;
 
         private readonly IUnitOfworkRepository _unitOfWork;
+        private readonly UserManager<ApplicationUser> _userManager;
 
-        public LoanEligibilityService(IUnitOfworkRepository unitOfWork)
+        public LoanEligibilityService(
+            IUnitOfworkRepository unitOfWork,
+            ITransactionPinService pinService,
+            UserManager<ApplicationUser> userManager)
         {
             _unitOfWork = unitOfWork;
+            _pinService = pinService;
+            _userManager = userManager;
         }
 
         public async Task<LoanEligibilityDto> EvaluateAsync(ApplicationUser user, CancellationToken cancellationToken = default)
@@ -59,6 +69,15 @@ namespace Application.Services
             result.CreditRating = Rating(result.CreditScore);
             result.MaximumAmount = Limit(settled, overdue);
 
+            // Borrowing is a Loanee's business. The controller says so too, but an attribute is
+            // one edit from being removed and this one guards money, so it is checked here as
+            // well - a Loaner who reached this point should be told plainly, not silently
+            // handed a limit they can never use.
+            if (!await _userManager.IsInRoleAsync(user, Roles.Loanee))
+            {
+                result.Reasons.Add("Only a Loanee can request a loan.");
+            }
+
             if (user.IsBlacklisted)
             {
                 result.Reasons.Add("This account is blacklisted for missed repayments.");
@@ -72,6 +91,16 @@ namespace Application.Services
             if (user.WalletCreated != true)
             {
                 result.Reasons.Add("Your wallet is still being set up. Try again in a few minutes.");
+            }
+
+            // Checked here rather than only at disbursement so the borrower is told to set one
+            // up front, instead of filling in the whole apply form and being refused at the end.
+            // The client reads this flag to route them to the PIN screen.
+            result.HasTransactionPin = await _pinService.HasPinAsync(user.Id);
+
+            if (!result.HasTransactionPin)
+            {
+                result.Reasons.Add("Set your transaction PIN before requesting a loan.");
             }
 
             if (overdue > 0)
