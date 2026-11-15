@@ -115,13 +115,13 @@ public class LoanLifecycleTests
             paybackDate = DateTime.UtcNow.AddDays(30),
             loanPurpose = "Restocking inventory",
             // The client's own label. It should be normalised rather than rejected.
-            loanType = "Business-Loan",
+            loanType = "Personal-Loan",
         });
 
         Assert.Multiple(() =>
         {
             Assert.That(loan.Status, Is.EqualTo(LoanApprovalStatus.Initiated));
-            Assert.That(loan.LoanType, Is.EqualTo(LoanTypes.Business), "the client's label should normalise");
+            Assert.That(loan.LoanType, Is.EqualTo(LoanTypes.Personal), "the client's label should normalise");
             Assert.That(loan.AmountToPayBack, Is.EqualTo(toPayBack), "this used to be accepted and never stored");
             Assert.That(loan.ProposedInterest, Is.EqualTo(15.00m));
         });

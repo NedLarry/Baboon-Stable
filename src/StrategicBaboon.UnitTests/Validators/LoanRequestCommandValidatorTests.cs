@@ -24,7 +24,7 @@ public class LoanRequestCommandValidatorTests
         AmountToPayBack = 115_000m,
         PaybackDate = DateTime.UtcNow.AddDays(30),
         LoanPurpose = "Restocking inventory",
-        LoanType = LoanTypes.Business,
+        LoanType = LoanTypes.Personal,
     };
 
     private static bool Failed(ValidationResult result, string property) =>
@@ -40,7 +40,7 @@ public class LoanRequestCommandValidatorTests
     public void The_clients_own_loan_type_labels_pass()
     {
         var command = Valid();
-        command.LoanType = "Business-Loan";
+        command.LoanType = "Personal-Loan";
 
         Assert.That(_validator.Validate(command).IsValid, Is.True);
     }
@@ -51,6 +51,28 @@ public class LoanRequestCommandValidatorTests
     {
         var command = Valid();
         command.Amount = amount;
+
+        Assert.That(Failed(_validator.Validate(command), nameof(LoanRequestCommand.Amount)), Is.True);
+    }
+
+    [Test]
+    public void The_maximum_amount_is_allowed()
+    {
+        var command = Valid();
+        command.Amount = LoanLimits.MaximumRequestAmount;
+        command.AmountToPayBack = LoanLimits.MaximumRequestAmount;
+
+        Assert.That(Failed(_validator.Validate(command), nameof(LoanRequestCommand.Amount)), Is.False);
+    }
+
+    [TestCase(100_000.01)]
+    [TestCase(150_000)]
+    [TestCase(1_000_000)]
+    public void An_amount_above_the_maximum_is_rejected(decimal amount)
+    {
+        var command = Valid();
+        command.Amount = amount;
+        command.AmountToPayBack = amount;
 
         Assert.That(Failed(_validator.Validate(command), nameof(LoanRequestCommand.Amount)), Is.True);
     }
@@ -97,6 +119,8 @@ public class LoanRequestCommandValidatorTests
     }
 
     [TestCase("Mortgage")]
+    [TestCase("Business")]
+    [TestCase("Emergency-Loan")]
     [TestCase("")]
     [TestCase(null)]
     public void An_unknown_loan_type_is_rejected(string? loanType)

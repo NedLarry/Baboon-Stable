@@ -18,6 +18,7 @@ namespace Application.Features.Loans.Commands
 
         public decimal? AuditAmount => Amount;
 
+        /// <summary>At most <see cref="LoanLimits.MaximumRequestAmount"/>.</summary>
         public decimal Amount { get; set; }
 
         public DateTime PaybackDate { get; set; }

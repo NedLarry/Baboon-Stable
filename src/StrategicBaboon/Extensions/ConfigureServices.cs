@@ -13,6 +13,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Caching.StackExchangeRedis;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Serilog;
@@ -79,16 +80,42 @@ namespace StrategicBaboon.Extensions
                 services.AddTransient<IEmailDispatcher, FileEmailDispatcher>();
             }
 
-            if (nombaMode.Equals("Live", StringComparison.OrdinalIgnoreCase))
+            // PaymentProvider picks the payment gateway: Mock, Nomba or Instantly. Unset, it
+            // follows the older NombaConnection:Mode (Live = Nomba), so existing configuration
+            // keeps working.
+            var paymentProvider = configuration["PaymentProvider"]
+                ?? (nombaMode.Equals("Live", StringComparison.OrdinalIgnoreCase) ? "Nomba" : "Mock");
+
+            if (paymentProvider.Equals("Instantly", StringComparison.OrdinalIgnoreCase))
+            {
+                var instantly = configuration.GetSection(InstantlyOptions.SectionName).Get<InstantlyOptions>() ?? new InstantlyOptions();
+
+                // Checked now, so a deployment missing its keys fails at startup rather than on
+                // the first customer's withdrawal.
+                instantly.Validate();
+
+                services.AddHttpClient<INombaApiService, InstantlyApiService>(client =>
+                {
+                    client.BaseAddress = new Uri(instantly.BaseUrl);
+                    client.Timeout = TimeSpan.FromSeconds(instantly.TimeoutSeconds);
+                    client.DefaultRequestHeaders.Authorization =
+                        new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", instantly.SecretKey);
+                });
+            }
+            else if (paymentProvider.Equals("Nomba", StringComparison.OrdinalIgnoreCase))
             {
                 services.AddScoped<INombaApiService, NombaApiService>();
             }
-            else
+            else if (paymentProvider.Equals("Mock", StringComparison.OrdinalIgnoreCase))
             {
                 services.AddScoped<INombaApiService, MockNombaApiService>();
             }
+            else
+            {
+                throw new InvalidOperationException($"Unknown PaymentProvider '{paymentProvider}'. Use Mock, Nomba or Instantly.");
+            }
 
-            Log.Information("Email dispatch: {EmailMode}. Payment provider: {NombaMode}.", emailMode, nombaMode);
+            Log.Information("Email dispatch: {EmailMode}. Payment provider: {PaymentProvider}.", emailMode, paymentProvider);
             services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(Assembly.GetExecutingAssembly()));
             services.AddTransient<ILoanRequestRepository, LoanRequestRepository>();
             services.AddTransient<IEmailVerificationRepository, EmailVerificationRepository>();
@@ -111,6 +138,8 @@ namespace StrategicBaboon.Extensions
             services.AddScoped<IAuditTrailService, AuditTrailService>();
             services.AddScoped<IRequestContext, RequestContext>();
             services.AddSingleton<IWebhookSignatureVerifier, WebhookSignatureVerifier>();
+            services.TryAddSingleton(TimeProvider.System);
+            services.AddSingleton<IInstantlyWebhookVerifier, InstantlyWebhookVerifier>();
         }
 
         public static void ConfigureSwagger(this IServiceCollection services)

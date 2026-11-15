@@ -25,7 +25,7 @@ public class LoanMappingsTests
             AmountRepaid = repaid,
             PaybackDate = DateTime.UtcNow.AddDays(paybackInDays),
             Status = status,
-            LoanType = LoanTypes.Business,
+            LoanType = LoanTypes.Personal,
             LoanPurpose = "Restocking",
             UserId = "borrower-1",
             CreatedAt = DateTime.UtcNow.AddDays(-1),
@@ -82,7 +82,7 @@ public class LoanMappingsTests
             Assert.That(dto.BorrowerName, Is.EqualTo("Chidi Okeke"));
             Assert.That(dto.AmountToPayBack, Is.EqualTo(115_000m));
             Assert.That(dto.ProposedInterest, Is.EqualTo(15.00m));
-            Assert.That(dto.LoanType, Is.EqualTo(LoanTypes.Business));
+            Assert.That(dto.LoanType, Is.EqualTo(LoanTypes.Personal));
             // The type has no email property at all - that is the point of the fix.
             Assert.That(typeof(LoanRequestDto).GetProperty("InitiatedBy"), Is.Null);
         });

@@ -107,6 +107,13 @@ builder.Services.AddHttpClient();
 builder.Services.ConfigureCors();
 builder.Services.AddHostedService<CreateAccountAndWalletJob>();
 builder.Services.AddHostedService<StrategicBaboon.Background.Jobs.SendEmailVerificationJob>();
+builder.Services.AddHostedService<StrategicBaboon.Background.Jobs.LoanDueNotificationJob>();
+builder.Services.AddHostedService<StrategicBaboon.Background.Jobs.OverdueLoanJob>();
+
+// One bound copy of the loan schedule, so the jobs, the eligibility rules and the emails all
+// quote the same penalty rate and accrual window.
+builder.Services.Configure<Application.Common.Loans.LoanScheduleOptions>(
+    builder.Configuration.GetSection(Application.Common.Loans.LoanScheduleOptions.SectionName));
 
 // The verification and reset emails both state how long their link lasts. Binding the token
 // lifespan to the same setting they read means the stated expiry cannot drift from the real one.

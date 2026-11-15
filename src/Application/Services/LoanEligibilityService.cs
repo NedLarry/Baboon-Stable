@@ -27,12 +27,6 @@ namespace Application.Services
     {
         private readonly ITransactionPinService _pinService;
 
-        /// <summary>Ceiling for a first-time borrower, in naira.</summary>
-        private const decimal BaseLimit = 100_000m;
-
-        /// <summary>Ceiling once the borrower has a clean settled history.</summary>
-        private const decimal MaximumLimit = 1_000_000m;
-
         private const int BaseScore = 550;
 
         private readonly IUnitOfworkRepository _unitOfWork;
@@ -67,7 +61,7 @@ namespace Application.Services
             };
 
             result.CreditRating = Rating(result.CreditScore);
-            result.MaximumAmount = Limit(settled, overdue);
+            result.MaximumAmount = Limit(overdue);
 
             // Borrowing is a Loanee's business. The controller says so too, but an attribute is
             // one edit from being removed and this one guards money, so it is checked here as
@@ -138,7 +132,11 @@ namespace Application.Services
             _ => "Poor",
         };
 
-        private static decimal Limit(int settled, int overdue) =>
-            overdue > 0 ? 0m : Math.Min(MaximumLimit, BaseLimit * (1 + settled));
+        /// <summary>
+        /// Every borrower in good standing gets the same platform ceiling; a settled history
+        /// raises the credit score but not the amount.
+        /// </summary>
+        private static decimal Limit(int overdue) =>
+            overdue > 0 ? 0m : LoanLimits.MaximumRequestAmount;
     }
 }

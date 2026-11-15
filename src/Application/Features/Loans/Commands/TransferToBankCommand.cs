@@ -125,23 +125,44 @@ public class TransferToBankCommandHandler : IRequestHandler<TransferToBankComman
                 return await _unitOfWork.CommitAsync();
             }, cancellationToken);
 
+            // The reference goes to the provider as its idempotency key and transaction reference,
+            // so a retry cannot pay twice and the provider's later callback names this withdrawal.
             var transferResponse = await _nombaApiService.TransferFromSubAccount(
-                request.accountNumber, request.bankCode, request.amount, request.narration);
+                request.accountNumber, request.bankCode, request.amount, request.narration, reference);
 
             if (transferResponse is null)
             {
-                await RefundAsync(wallet, request.amount, reference, cancellationToken);
+                // Unknown outcome - a timeout or a provider error. The money may already have
+                // left, so refunding now could pay out twice. The debit stands until the provider
+                // reports: a failure callback reverses it (ReverseWithdrawalCommand).
+                Log.Error("Withdrawal {Reference} of {Amount} to {Account} has no definitive provider answer; " +
+                          "left debited pending the provider's callback. RECONCILE if none arrives.",
+                    reference, request.amount, request.accountNumber);
+
+                return new BaseResponse<TransferResultDto>
+                {
+                    success = true,
+                    message = "Your transfer is being processed. If it does not go through, the money will be returned to your wallet.",
+                    data = new TransferResultDto { Reference = reference, Amount = request.amount, WalletBalance = wallet.Balance },
+                };
+            }
+
+            if (transferResponse.data?.status == "FAILED")
+            {
+                // A definite refusal: nothing was sent, so the money goes straight back.
+                await RefundAsync(wallet, request.amount, reference, transferResponse.description, cancellationToken);
 
                 return Failure("The transfer could not be completed. Your wallet has not been debited.");
             }
 
-            Log.Information("Withdrawal {Reference} of {Amount} to {Account} for {Email}",
-                reference, request.amount, request.accountNumber, _userContext.Email);
+            var completed = transferResponse.data?.status == "SUCCESS";
+            Log.Information("Withdrawal {Reference} of {Amount} to {Account} for {Email}: {Status}",
+                reference, request.amount, request.accountNumber, _userContext.Email, transferResponse.data?.status);
 
             return new BaseResponse<TransferResultDto>
             {
                 success = true,
-                message = "Transfer to bank initiated successfully.",
+                message = completed ? "Transfer to bank initiated successfully." : "Transfer to bank initiated; the bank will confirm it shortly.",
                 data = new TransferResultDto
                 {
                     Reference = reference,
@@ -170,23 +191,14 @@ public class TransferToBankCommandHandler : IRequestHandler<TransferToBankComman
     /// quietly rewinding the balance.
     /// </summary>
     private async Task RefundAsync(
-        Domain.Persistence.Entities.Wallet wallet, decimal amount, string originalReference, CancellationToken cancellationToken)
+        Domain.Persistence.Entities.Wallet wallet, decimal amount, string originalReference, string? reason, CancellationToken cancellationToken)
     {
         try
         {
-            await _unitOfWork.ExecuteInTransactionAsync(async () =>
-            {
-                await _ledger.CreditAsync(
-                    wallet,
-                    amount,
-                    WalletTransactionType.Funding,
-                    TransactionReference.New("RVS"),
-                    $"Reversal of failed withdrawal {originalReference}");
-
-                return await _unitOfWork.CommitAsync();
-            }, cancellationToken);
-
-            Log.Information("Reversed failed withdrawal {Reference} of {Amount}", originalReference, amount);
+            // The same reversal the provider's failure callback uses, so the two can never
+            // both put the money back.
+            await WithdrawalReversal.ReverseAsync(
+                _unitOfWork, _ledger, wallet, amount, originalReference, reason ?? "refused by the provider", cancellationToken);
         }
         catch (Exception ex)
         {

@@ -18,7 +18,9 @@ namespace Application.Common.Validators
         public LoanRequestCommandValidator()
         {
             RuleFor(x => x.Amount)
-                .GreaterThan(0).WithMessage("Enter how much you want to borrow");
+                .GreaterThan(0).WithMessage("Enter how much you want to borrow")
+                .LessThanOrEqualTo(LoanLimits.MaximumRequestAmount)
+                .WithMessage($"You cannot request more than {LoanLimits.MaximumRequestAmount:N0} naira");
 
             RuleFor(x => x.AmountToPayBack)
                 .GreaterThanOrEqualTo(x => x.Amount)
@@ -32,7 +34,7 @@ namespace Application.Common.Validators
 
             RuleFor(x => x.LoanType)
                 .Must(LoanTypes.IsKnown)
-                .WithMessage($"Loan type must be one of: {string.Join(", ", LoanTypes.All)}");
+                .WithMessage($"Loan type must be: {string.Join(", ", LoanTypes.All)}");
 
             RuleFor(x => x.LoanPurpose)
                 .NotEmpty().WithMessage("Tell us what the loan is for")

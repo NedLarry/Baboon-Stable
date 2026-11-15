@@ -3,26 +3,27 @@ using Domain.Enums;
 namespace StrategicBaboon.UnitTests.Domain;
 
 /// <summary>
-/// The client's select emits inconsistent labels - "Personal Loan" with a space,
-/// "Business-Loan" with a hyphen, "SalaryAdvance" with neither. Normalise is what stops that
-/// reaching the database as four different spellings of the same product.
+/// Only personal loans are offered, but callers may still send looser labels - "Personal Loan"
+/// with a space, "Personal-Loan" with a hyphen. Normalise is what stops that reaching the
+/// database as several spellings of the same product, and what refuses the retired products.
 /// </summary>
 [TestFixture]
 public class LoanTypesTests
 {
-    [TestCase("Business-Loan", LoanTypes.Business)]
+    [TestCase("Personal-Loan", LoanTypes.Personal)]
     [TestCase("Personal Loan", LoanTypes.Personal)]
-    [TestCase("Emergency-Loan", LoanTypes.Emergency)]
-    [TestCase("Salary-Advance", LoanTypes.SalaryAdvance)]
-    [TestCase("Business", LoanTypes.Business)]
-    [TestCase("business", LoanTypes.Business)]
-    [TestCase("  BUSINESS  ", LoanTypes.Business)]
+    [TestCase("Personal", LoanTypes.Personal)]
+    [TestCase("personal", LoanTypes.Personal)]
+    [TestCase("  PERSONAL  ", LoanTypes.Personal)]
     public void Normalise_maps_the_clients_labels_onto_a_known_product(string input, string expected)
     {
         Assert.That(LoanTypes.Normalise(input), Is.EqualTo(expected));
     }
 
     [TestCase("Mortgage")]
+    [TestCase("Business-Loan")]
+    [TestCase("Emergency")]
+    [TestCase("SalaryAdvance")]
     [TestCase("Nonsense")]
     [TestCase("")]
     [TestCase("   ")]
@@ -41,6 +42,12 @@ public class LoanTypesTests
     }
 
     [Test]
+    public void Personal_is_the_only_product_offered()
+    {
+        Assert.That(LoanTypes.All, Is.EquivalentTo(new[] { LoanTypes.Personal }));
+    }
+
+    [Test]
     public void Every_declared_product_normalises_to_itself()
     {
         foreach (var product in LoanTypes.All)
@@ -54,8 +61,9 @@ public class LoanTypesTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(LoanTypes.IsKnown("Business-Loan"), Is.True);
+            Assert.That(LoanTypes.IsKnown("Personal-Loan"), Is.True);
             Assert.That(LoanTypes.IsKnown("Mortgage"), Is.False);
+            Assert.That(LoanTypes.IsKnown("Business"), Is.False);
             Assert.That(LoanTypes.IsKnown(null), Is.False);
         });
     }

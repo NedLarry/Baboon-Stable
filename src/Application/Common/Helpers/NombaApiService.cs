@@ -15,13 +15,29 @@ public interface INombaApiService
 
     Task<NombaRefreshTokenResponse> RefreshNombaTokenAsync();
 
-    Task<NombaVirtualAccountResponse> CreateNombaVirtualAccountAsync(string accountName);
+    /// <param name="accountReference">
+    /// A stable id for the account holder (their user id). With it, asking again for the same
+    /// holder returns the account already issued instead of a second one - which is what makes
+    /// the wallet-creation job safe to re-run after a crash.
+    /// </param>
+    Task<NombaVirtualAccountResponse> CreateNombaVirtualAccountAsync(
+        string accountName, string? accountReference = null, string? accountEmail = null);
 
     Task<NombaBanksLookup> GetNombaBanksAsync();
 
     Task<NombaBankNameLookupResponse> LookupBankNameByAccountNumberAsync(string accountNumber, string bankCode);
 
-    Task<NombaTransferResponse> TransferFromSubAccount(string destinationAccountNumber, string bankCode, decimal amount, string narration);
+    /// <summary>
+    /// Sends money to a bank account. A response whose <c>data.status</c> is <c>FAILED</c> is a
+    /// definite refusal: nothing was sent. <c>null</c> means the outcome is unknown (timeout,
+    /// provider error) - the money may have left, so the caller must not refund on null.
+    /// </summary>
+    /// <param name="reference">
+    /// This app's reference for the withdrawal. Sent as the provider's idempotency key and
+    /// transaction reference, so a retried call cannot pay twice and a later callback names it.
+    /// </param>
+    Task<NombaTransferResponse> TransferFromSubAccount(
+        string destinationAccountNumber, string bankCode, decimal amount, string narration, string? reference = null);
 
     Task ValidateTokenAsync();
 }
@@ -84,7 +100,8 @@ public class NombaApiService : INombaApiService
         }
     }
 
-    public async Task<NombaVirtualAccountResponse> CreateNombaVirtualAccountAsync(string accountName)
+    public async Task<NombaVirtualAccountResponse> CreateNombaVirtualAccountAsync(
+        string accountName, string? accountReference = null, string? accountEmail = null)
     {
         Log.Information($"Creating Nomba virtual account for: {accountName}");
         try
@@ -94,7 +111,9 @@ public class NombaApiService : INombaApiService
 
             var requestPayload = new
             {
-                accountRef = $"virtual_account_{accountName}_{Guid.NewGuid().ToString().Substring(0, 8)}".Replace("-", ""),
+                accountRef = accountReference is { Length: > 0 }
+                    ? accountReference.Replace("-", "")
+                    : $"virtual_account_{accountName}_{Guid.NewGuid().ToString().Substring(0, 8)}".Replace("-", ""),
                 accountName,
             };
 
@@ -269,7 +288,8 @@ public class NombaApiService : INombaApiService
         }
     }
 
-    public async Task<NombaTransferResponse> TransferFromSubAccount(string destinationAccountNumber, string bankCode, decimal amount, string narration)
+    public async Task<NombaTransferResponse> TransferFromSubAccount(
+        string destinationAccountNumber, string bankCode, decimal amount, string narration, string? reference = null)
     {
         try
         {
@@ -287,7 +307,7 @@ public class NombaApiService : INombaApiService
                 lookupName.data.accountName,
                 senderName = "",
                 bankCode,
-                merchantTxRef = $"account_disbursement_{Guid.NewGuid().ToString()}",
+                merchantTxRef = reference ?? $"account_disbursement_{Guid.NewGuid().ToString()}",
             };
 
             var client = new HttpClient();
@@ -314,6 +334,19 @@ public class NombaApiService : INombaApiService
             }
 
             Log.Error($"Error performing transfer: {response.StatusCode} - {response.ReasonPhrase}");
+
+            // A 4xx is Nomba refusing the request: nothing was sent, so say so definitively and
+            // let the caller refund. Anything else (5xx) leaves the outcome unknown - null.
+            if ((int)response.StatusCode is >= 400 and < 500)
+            {
+                return new NombaTransferResponse
+                {
+                    code = ((int)response.StatusCode).ToString(),
+                    description = response.ReasonPhrase ?? "Transfer refused",
+                    data = new TransferData { status = "FAILED" },
+                };
+            }
+
             return null;
         }
         catch (Exception ex)

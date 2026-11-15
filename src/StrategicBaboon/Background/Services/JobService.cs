@@ -65,7 +65,10 @@ public class JobService : IJobService
         try
         {
 
-            var response = await _nombaApiService.CreateNombaVirtualAccountAsync($"{user.FirstName} {user.LastName}");
+            // The user id makes this safe to re-run: if a previous pass created the account but
+            // crashed before saving the wallet, the provider returns that same account.
+            var response = await _nombaApiService.CreateNombaVirtualAccountAsync(
+                $"{user.FirstName} {user.LastName}", accountReference: user.Id, accountEmail: user.Email);
 
             if(response != null)
             {

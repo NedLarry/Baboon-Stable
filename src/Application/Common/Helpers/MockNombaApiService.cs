@@ -66,7 +66,8 @@ public class MockNombaApiService : INombaApiService
         };
     }
 
-    public Task<NombaVirtualAccountResponse> CreateNombaVirtualAccountAsync(string accountName)
+    public Task<NombaVirtualAccountResponse> CreateNombaVirtualAccountAsync(
+        string accountName, string? accountReference = null, string? accountEmail = null)
     {
         // Derived from the name rather than random, so re-seeding a database produces the same
         // account numbers and a test can assert on them.
@@ -135,7 +136,7 @@ public class MockNombaApiService : INombaApiService
     }
 
     public Task<NombaTransferResponse> TransferFromSubAccount(
-        string destinationAccountNumber, string bankCode, decimal amount, string narration)
+        string destinationAccountNumber, string bankCode, decimal amount, string narration, string? reference = null)
     {
         Log.Information("[MockNomba] transferred {Amount} to {Account} at bank {BankCode}: {Narration}",
             amount, destinationAccountNumber, bankCode, narration);

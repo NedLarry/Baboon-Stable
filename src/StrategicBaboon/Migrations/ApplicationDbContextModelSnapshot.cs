@@ -244,6 +244,65 @@ namespace StrategicBaboon.Migrations
                     b.ToTable("Banks");
                 });
 
+            modelBuilder.Entity("Domain.Persistence.Entities.BlacklistEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal?>("AmountOutstanding")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DaysOverdue")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("InitiatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("LiftedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LiftedBy")
+                        .HasColumnType("text");
+
+                    b.Property<string>("LiftedReason")
+                        .HasColumnType("text");
+
+                    b.Property<long?>("LoanRequestId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("UserEmail")
+                        .HasColumnType("text");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LiftedAt");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("BlacklistEntries");
+                });
+
             modelBuilder.Entity("Domain.Persistence.Entities.EmailVerification", b =>
                 {
                     b.Property<long>("Id")
@@ -318,11 +377,24 @@ namespace StrategicBaboon.Migrations
                     b.Property<DateTime?>("DisbursedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("FinalAmountNoticeSentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("FinalAmountSetAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("FinalAmountToPay")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<string>("InitiatedBy")
                         .HasColumnType("text");
 
                     b.Property<string>("LastModifiedBy")
                         .HasColumnType("text");
+
+                    b.Property<DateTime?>("LastOverdueAccrualOn")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("LoanPurpose")
                         .HasColumnType("text");
@@ -333,14 +405,33 @@ namespace StrategicBaboon.Migrations
                     b.Property<DateTime>("ModifiedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("OverdueAccrualDays")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("OverdueCharge")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime?>("OverdueNoticeSentAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("PaybackDate")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("RepaidAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("SevenDayNoticeSentAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ThreeDayNoticeSentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("TwentyFourHourNoticeSentAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("UserId")
                         .IsRequired()

@@ -114,10 +114,10 @@ namespace Domain.Persistence.Seed
             // book queries without any of them coming back empty.
             var loans = new[]
             {
-                BuildLoan(borrowers[0], 150_000m, daysAgo: 90, LoanApprovalStatus.Repaid, lender, LoanTypes.Business, "Restocking inventory"),
+                BuildLoan(borrowers[0], 95_000m, daysAgo: 90, LoanApprovalStatus.Repaid, lender, LoanTypes.Personal, "Rent"),
                 BuildLoan(borrowers[1], 80_000m, daysAgo: 60, LoanApprovalStatus.Repaid, lender, LoanTypes.Personal, "School fees"),
-                BuildLoan(borrowers[2], 250_000m, daysAgo: 20, LoanApprovalStatus.Disbursed, lender, LoanTypes.Business, "Equipment purchase"),
-                BuildLoan(borrowers[3], 45_000m, daysAgo: 10, LoanApprovalStatus.PendingRepayment, lender, LoanTypes.Emergency, "Medical bills"),
+                BuildLoan(borrowers[2], 100_000m, daysAgo: 20, LoanApprovalStatus.Disbursed, lender, LoanTypes.Personal, "Home appliance"),
+                BuildLoan(borrowers[3], 45_000m, daysAgo: 10, LoanApprovalStatus.PendingRepayment, lender, LoanTypes.Personal, "Medical bills"),
             };
 
             await _context.LoanRequests.AddRangeAsync(loans, cancellationToken);

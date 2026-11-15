@@ -83,6 +83,13 @@ namespace Domain.Persistence
                     .OnDelete(DeleteBehavior.Cascade);
             });
 
+            // Looked up by user (is this person barred, and why) and swept for active entries.
+            modelBuilder.Entity<BlacklistEntry>(entity =>
+            {
+                entity.HasIndex(b => b.UserId);
+                entity.HasIndex(b => b.LiftedAt);
+            });
+
             // Audit rows carry the actor as plain strings and hold no foreign key to the user,
             // so deleting an account cannot take the record of what it did with it.
             modelBuilder.Entity<AuditTrail>(entity =>
@@ -108,6 +115,8 @@ namespace Domain.Persistence
         public DbSet<TransactionPin> TransactionPins {get; set;}
 
         public DbSet<AuditTrail> AuditTrails {get; set;}
+
+        public DbSet<BlacklistEntry> BlacklistEntries {get; set;}
 
     }
 }

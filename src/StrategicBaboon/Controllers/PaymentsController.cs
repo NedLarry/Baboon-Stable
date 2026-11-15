@@ -1,5 +1,4 @@
 using Application.Common.Helpers;
-using Application.Features.UserProfile.Queries;
 using Application.Features.Loans.Commands;
 using Application.Features.Loans.Queries;
 using Domain.Permissions;
@@ -10,6 +9,7 @@ using Serilog;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Application.Features.UserProfile.Queries;
 
 namespace StrategicBaboon.Controllers
 {
@@ -104,6 +104,89 @@ namespace StrategicBaboon.Controllers
             // Providers retry anything that is not a 2xx. A wallet we do not recognise will
             // never become one we do, so it is acknowledged rather than retried forever.
             return Ok(response);
+        }
+
+        /// <summary>
+        /// Instantly's callbacks: money landing on a user's virtual account, and the outcome of a
+        /// withdrawal Instantly accepted earlier.
+        /// </summary>
+        /// <remarks>
+        /// Anonymous for the same reason as the Nomba callback, and verified the same way - but
+        /// against Instantly's timestamped signature over the raw body, and failing closed when
+        /// no Instantly secret is configured. Every handler underneath is idempotent, because
+        /// Instantly delivers at least once. A 2xx stops Instantly retrying; a 503 asks it to try
+        /// again later (it retries for about three days), which is right for anything that may
+        /// resolve itself - a wallet not created yet, a concurrent update.
+        /// </remarks>
+        [HttpPost("webhooks/instantly")]
+        [AllowAnonymous]
+        public async Task<IActionResult> InstantlyWebhook(
+            [FromServices] IInstantlyWebhookVerifier verifier, CancellationToken cancellationToken)
+        {
+            using var reader = new StreamReader(Request.Body);
+            var rawBody = await reader.ReadToEndAsync(cancellationToken);
+
+            var webhook = verifier.Verify(rawBody, Request.Headers[InstantlyWebhookVerifier.SignatureHeader].FirstOrDefault());
+            if (webhook is null)
+            {
+                return Unauthorized(new { success = false, message = "Invalid signature." });
+            }
+
+            // Authentic, but from the other mode (a test event at a live deployment, or the
+            // reverse). Acknowledged so it is not retried, and nothing moves.
+            if (!webhook.ModeMatches)
+            {
+                Log.Warning("Ignoring Instantly event {EventId} ({Type}) from the other mode", webhook.Id, webhook.Type);
+                return Ok(new { success = true, message = "Ignored: other mode." });
+            }
+
+            switch (webhook.Type)
+            {
+                case "virtual_account.credited":
+                {
+                    // The interbank session id is the payment's identity; it is what makes a
+                    // repeated delivery a no-op in FundWalletCommand. The gross amount is
+                    // credited - the platform bears Instantly's collection fee.
+                    var credit = await _mediatr.Send(new FundWalletCommand
+                    {
+                        BankAccountNumber = Text(webhook.Data, "accountNumber") ?? string.Empty,
+                        Amount = Kobo(webhook.Data, "amount") / 100m,
+                        Reference = Text(webhook.Data, "sessionId"),
+                        Narration = Text(webhook.Data, "narration")
+                                    ?? $"Bank transfer from {Text(webhook.Data, "senderName") ?? "a bank account"}",
+                    }, cancellationToken);
+
+                    return credit.success ? Ok(credit) : StatusCode(StatusCodes.Status503ServiceUnavailable, credit);
+                }
+
+                case "transfer.failed":
+                {
+                    var reversal = await _mediatr.Send(new ReverseWithdrawalCommand
+                    {
+                        Reference = Text(webhook.Data, "reference") ?? string.Empty,
+                        Reason = Text(webhook.Data, "failureReason"),
+                        Amount = Kobo(webhook.Data, "amount") / 100m,
+                    }, cancellationToken);
+
+                    // A withdrawal that does not exist here never will; acknowledge it.
+                    return reversal.success || reversal.message == ReverseWithdrawalCommandHandler.UnknownWithdrawal
+                        ? Ok(reversal)
+                        : StatusCode(StatusCodes.Status503ServiceUnavailable, reversal);
+                }
+
+                case "transfer.success":
+                    Log.Information("Instantly confirmed withdrawal {Reference} reached the bank", Text(webhook.Data, "reference"));
+                    return Ok(new { success = true, message = "Withdrawal confirmed." });
+
+                default:
+                    return Ok(new { success = true, message = $"Ignored: {webhook.Type}." });
+            }
+
+            static string? Text(JsonElement data, string name) =>
+                data.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+            static long Kobo(JsonElement data, string name) =>
+                data.TryGetProperty(name, out var value) && value.TryGetInt64(out var kobo) ? kobo : 0;
         }
 
         /// <summary>

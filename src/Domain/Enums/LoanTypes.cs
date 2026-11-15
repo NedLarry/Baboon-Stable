@@ -1,24 +1,21 @@
 namespace Domain.Enums
 {
     /// <summary>
-    /// The loan products a borrower can pick from. Held as strings rather than an enum because
-    /// the client's select currently emits inconsistent labels ("Personal Loan", "Business-Loan"),
-    /// and a product list is the sort of thing that grows from configuration later.
-    /// <see cref="Normalise"/> is what reconciles the two.
+    /// The loan products a borrower can pick from. The platform offers personal loans only.
+    /// Held as strings rather than an enum because older clients sent looser labels
+    /// ("Personal Loan", "Personal-Loan"), and a product list is the sort of thing that grows
+    /// from configuration later. <see cref="Normalise"/> is what reconciles the two.
     /// </summary>
     public static class LoanTypes
     {
         public const string Personal = "Personal";
-        public const string Business = "Business";
-        public const string Emergency = "Emergency";
-        public const string SalaryAdvance = "SalaryAdvance";
 
-        public static readonly string[] All = { Personal, Business, Emergency, SalaryAdvance };
+        public static readonly string[] All = { Personal };
 
         /// <summary>
         /// Maps whatever the caller sent onto one of <see cref="All"/>, or returns null when it
         /// matches nothing. Strips the "-Loan"/" Loan" suffix and any separators, so
-        /// "Business-Loan", "business loan" and "Business" all land on the same product.
+        /// "Personal-Loan", "personal loan" and "Personal" all land on the same product.
         /// </summary>
         public static string? Normalise(string? loanType)
         {
